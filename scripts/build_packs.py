@@ -55,12 +55,16 @@ SOURCES = {
 
 MISSING = (None, '', ' ', '-', 'Null', 'None')
 
+# The geological service delivers a few names with Windows-1250 letters read
+# as Latin-1 ("ïumbiersky", "Grúòa") and with non-breaking spaces.
+FIX_CHARS = str.maketrans({'ï': 'ď', 'ò': 'ň', '\xa0': ' '})
+
 
 def pick(props, names):
     for name in names:
         v = props.get(name)
         if isinstance(v, str):
-            v = v.strip()
+            v = v.translate(FIX_CHARS).strip()
         if v not in MISSING:
             return v
     return None
