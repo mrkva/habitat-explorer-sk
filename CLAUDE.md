@@ -54,7 +54,7 @@ Every tap asks all sources, whatever layers are shown. The popup renders progres
 |-------|-----------|----------------------------------------------|-------|
 | stand | `jprl`    | gis.nlcsk.org `MPRV/JPRL_ZBGIS`              | category H/O/U, stand area |
 | type  | `lestypy` | gis.nlcsk.org `Inspire/LesneTypy`            | forest type, HSLT, vegetation zone |
-| geo   | `geo`     | ags.geology.sk `WebServices/GM50` layer 2    | Popis, Útvar, Vek1, Súvrstvie |
+| geo   | `geo`     | none: the GM50 service stopped publishing descriptions (index codes only) | Popis, Útvar, Vek1, Súvrstvie |
 | —     | —         | EEA `EcosystemTypeMap` (L2) + `EUNIS/Mosaic_*` ImageServers (L3) | EUNIS habitat, online only |
 
 - The **pack answer is shown immediately**. When online, the **live answer replaces it** (an empty live answer counts: "nothing here"). If the live service fails, the pack answer stays with a "simplified boundaries" note.

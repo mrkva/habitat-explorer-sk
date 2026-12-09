@@ -188,7 +188,7 @@
         <p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>
         <h4>Without a connection</h4>
         <p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 22 MB). After that, tapping the map works anywhere in the country with no signal.</p>
-        <p>Saved boundaries are simplified and can be off by up to 200 m. With a connection the app checks the exact answer with the source servers and corrects the result.</p>
+        <p>Saved boundaries are simplified and can be off by up to 200 m. With a connection the app checks the exact forest answer with the forestry server and corrects the result. Geology always comes from the saved data.</p>
         <p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>
         <p>EUNIS habitat needs a connection.</p>
         <h4>Data sources</h4>
@@ -757,8 +757,7 @@
     const LIVE = {
         eunis:   { url: EEA + 'Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/identify', layers: 'all:0' },
         jprl:    { url: 'https://gis.nlcsk.org/arcgis/rest/services/MPRV/JPRL_ZBGIS/MapServer/identify' },
-        lestypy: { url: 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/identify' },
-        geo:     { url: 'https://ags.geology.sk/arcgis/rest/services/WebServices/GM50/MapServer/identify', layers: 'all:2' }
+        lestypy: { url: 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/identify' }
     };
     const EUNIS_MOSAICS = ['Forest', 'Grassland', 'Heathlands'].map(n => EEA + 'EUNIS/Mosaic_' + n + '/ImageServer/identify');
 
@@ -808,7 +807,7 @@
     const SLOTS = {
         stand: {
             pack: 'jprl', live: LIVE.jprl,
-            fromPack: a => ({ kl: a.kl, ha: a.area === null ? null : a.area / 10000 }),
+            fromPack: a => ({ kl: a.kl, ha: a.area === null ? null : a.area / 10000, no: null, kind: null }),
             fromLive: a => {
                 const m2 = num(pick(a, ['Výmera v m2', 'Vymera v m2', 'Vymera_v_m2']));
                 let ha = m2 === null ? null : m2 / 10000;
@@ -816,9 +815,18 @@
                     const p = num(pick(a, ['Plocha', 'PLOCHA', 'plocha']));
                     if (p !== null) ha = p > 1000 ? p / 10000 : p;
                 }
-                return { kl: pick(a, ['KL', 'Kategória lesa', 'Kategoria lesa', 'Kategoria_lesa', 'kl']), ha: ha };
+                // The service answers with the code's label ("lesy hospodárske")
+                const cat = pick(a, ['KL', 'Kategória lesa', 'Kategoria lesa', 'Kategoria_lesa', 'kl']) || '';
+                const kl = /^[HOU]$/.test(cat) ? cat : /hospod/i.test(cat) ? 'H' : /ochrann/i.test(cat) ? 'O' : /osobit/i.test(cat) ? 'U' : null;
+                // Roads, clearings etc. are "other forest land", not stands
+                const kind = pick(a, ['Druh lesného pozemku', 'Druh lesneho pozemku', 'DP']);
+                return {
+                    kl: kl, ha: ha,
+                    no: pick(a, ['Číslo porastu', 'Cislo porastu', 'cispor', 'Číslo ostatného lesného pozemku']),
+                    kind: kind && !/^lesné porasty$/i.test(kind) && !/^\d+$/.test(kind) ? kind : null
+                };
             },
-            valid: d => d.kl !== null || d.ha !== null
+            valid: d => d.kl !== null || d.ha !== null || d.kind !== null
         },
         type: {
             pack: 'lestypy', live: LIVE.lestypy,
@@ -831,15 +839,11 @@
             }),
             valid: d => d.lt !== null || d.hslt !== null
         },
+        // The geological survey's service no longer publishes descriptions
+        // (only map index codes), so geology is answered from the pack alone.
         geo: {
-            pack: 'geo', live: LIVE.geo,
+            pack: 'geo', live: null,
             fromPack: a => ({ popis: a.popis, utvar: a.utvar, vek: a.vek, suv: a.suv }),
-            fromLive: a => ({
-                popis: pick(a, ['Popis', 'popis', 'POPIS']),
-                utvar: pick(a, ['Útvar', 'Utvar', 'utv']),
-                vek: pick(a, ['Vek1', 'vek1']),
-                suv: pick(a, ['Súvrstvie', 'Suvrstvie', 'ksuvrstvie'])
-            }),
             valid: d => d.popis !== null
         }
     };
@@ -941,7 +945,8 @@
                 const s = stand.items[0], cat = CATEGORY[s.kl];
                 body += '<div>';
                 if (cat) body += '<span class="category-tag ' + cat.cls + '">' + cat.text + ' forest</span>';
-                if (s.ha !== null) body += '<span class="area">Stand ' + s.ha.toFixed(2) + ' ha</span>';
+                const what = (s.kind ? esc(s.kind) : 'Stand') + (s.no ? ' ' + esc(s.no) : '');
+                body += '<span class="area">' + what + (s.ha !== null ? ' &middot; ' + s.ha.toFixed(2) + ' ha' : '') + '</span>';
                 body += '</div>';
             }
             body += precisionNote([st.stand, st.type]);
@@ -967,8 +972,8 @@
                 const details = [g.utvar, g.vek, g.suv].filter(Boolean);
                 if (details.length) body += '<div class="geo-age">' + esc(details.join(' · ')) + '</div>';
             });
-            body += precisionNote([st.geo]);
-            body += '<div class="source">Source: <a href="https://www.geology.sk" target="_blank" rel="noopener">SGÚDŠ</a></div>';
+            if (geo.approx) body += '<div class="note">Nearest mapped area, about ' + geo.approx + ' m away.</div>';
+            body += '<div class="source">Source: <a href="https://www.geology.sk" target="_blank" rel="noopener">SGÚDŠ</a> &middot; boundaries &plusmn;200 m</div>';
             html += section('Geology', body, st.geo.busy);
         } else if (!geo) {
             pending = true;
@@ -1007,7 +1012,7 @@
                 .then(r => { slot.pack = r.state === 'ok' ? Object.assign(shape(def, def.fromPack, r.items, r.approx), { approx: r.approx }) : r; })
                 .catch(() => { slot.pack = { state: 'err' }; })
                 .then(paint);
-            if (!online) return;
+            if (!online || !def.live) { slot.busy = false; return; }
             fetchJson(identifyUrl(def.live, ll))
                 .then(j => { slot.live = shape(def, def.fromLive, (j.results || []).map(r => r.attributes || {})); })
                 .catch(() => { slot.live = { state: 'err' }; })
