@@ -1317,7 +1317,8 @@
 
         // Forest
         const stand = settled(st.stand), type = settled(st.type);
-        const forestBusy = st.stand.busy || st.type.busy;
+        // Also while the stand details are still being read from the pack
+        const forestBusy = st.stand.busy || st.type.busy || !st.stand.pack || !st.type.pack;
         if ((stand && stand.state === 'ok') || (type && type.state === 'ok')) {
             any = true;
             let body = '';
