@@ -73,6 +73,10 @@
         .fi .cat-O { background: #059669; }
         .fi .cat-U { background: #7c3aed; }
         .fi .area { font-size: 13px; color: #777; }
+        .fi .age { font-size: 15px; font-weight: 700; color: #1a5c1a; margin-top: 6px; }
+        .fi .species { font-size: 13px; color: #444; margin-bottom: 3px; }
+        .fi .storey { font-size: 12px; color: #666; }
+        .fi .asof { font-size: 11px; color: #999; margin: 3px 0 6px; line-height: 1.35; }
         .fi .geo-name { font-size: 15px; font-weight: 600; color: #8b5e3c; margin: 4px 0 2px; }
         .fi .geo-age { font-size: 13px; color: #666; margin-bottom: 6px; }
         .fi .loading { color: #999; font-style: italic; font-size: 13px; }
@@ -187,13 +191,15 @@
         <p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>
         <p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>
         <h4>Without a connection</h4>
-        <p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 22 MB). After that, tapping the map works anywhere in the country with no signal.</p>
-        <p>Saved boundaries are simplified and can be off by up to 200 m. With a connection the app checks the exact forest answer with the forestry server and corrects the result. Geology always comes from the saved data.</p>
+        <p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 50 MB). After that, tapping the map works anywhere in the country with no signal.</p>
+        <p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m; with a connection the app checks the exact forest type with the forestry server.</p>
+        <h4>Forest age</h4>
+        <p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016&ndash;2025); the app adds the years since. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>
         <p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>
         <p>EUNIS habitat needs a connection.</p>
         <h4>Data sources</h4>
         <p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>
-        <p><strong>Forest:</strong> NLC SR &mdash; forest types, stands, tree species</p>
+        <p><strong>Forest:</strong> NLC SR &mdash; stands with age and species (open data 2025, CC BY 4.0), forest types, tree species map</p>
         <p><strong>Geology:</strong> SG&Uacute;D&Scaron; &mdash; Geological map 1:50 000</p>
         <p><strong>Base map:</strong> &copy; OpenStreetMap contributors; satellite &copy; Esri</p>
     </div>
@@ -449,13 +455,24 @@
         };
         const zz = () => { const n = vi(); return n % 2 ? -(n + 1) / 2 : n / 2; };
 
+        const readAttrs = fields => {
+            const a = {};
+            for (const f of fields) {
+                const v = vi();
+                if (f.type === 'group') {           // v items, each with its own fields
+                    const items = [];
+                    for (let k = 0; k < v; k++) items.push(readAttrs(f.fields));
+                    a[f.name] = items;
+                } else {
+                    a[f.name] = v === 0 ? null : f.type === 'dict' ? h.dicts[f.name][v - 1] : v - 1;
+                }
+            }
+            return a;
+        };
+
         const count = vi(), ox = h.ox + zz(), oy = h.oy + zz(), out = [];
         for (let i = 0; i < count; i++) {
-            const a = {};
-            for (const at of h.attrs) {
-                const v = vi();
-                a[at.name] = v === 0 ? null : at.type === 'dict' ? h.dicts[at.name][v - 1] : v - 1;
-            }
+            const a = readAttrs(h.attrs);
             const rings = [];
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             for (let r = vi(); r > 0; r--) {
@@ -805,9 +822,17 @@
     // Each source is reduced to the same small objects whether the answer
     // came from a pack or from the live service.
     const SLOTS = {
+        // Stands come from NLC's open data with outlines accurate to a few
+        // metres, plus age and species, which no live service offers. The
+        // live service is only asked when the pack cannot be read.
         stand: {
-            pack: 'jprl', live: LIVE.jprl,
-            fromPack: a => ({ kl: a.kl, ha: a.area === null ? null : a.area / 10000, no: null, kind: null }),
+            pack: 'stands', live: LIVE.jprl, liveIsFallback: true,
+            fromPack: a => ({
+                kl: a.kl, ha: a.area === null ? null : a.area / 10000, kind: a.kind,
+                no: a.dc === null ? null : a.dc + (a.cp || '') + (a.ps === null ? '' : a.ps),
+                year: a.rzp === null ? null : 2000 + a.rzp,
+                storeys: a.st || []
+            }),
             fromLive: a => {
                 const m2 = num(pick(a, ['Výmera v m2', 'Vymera v m2', 'Vymera_v_m2']));
                 let ha = m2 === null ? null : m2 / 10000;
@@ -821,7 +846,7 @@
                 // Roads, clearings etc. are "other forest land", not stands
                 const kind = pick(a, ['Druh lesného pozemku', 'Druh lesneho pozemku', 'DP']);
                 return {
-                    kl: kl, ha: ha,
+                    kl: kl, ha: ha, year: null, storeys: [],
                     no: pick(a, ['Číslo porastu', 'Cislo porastu', 'cispor', 'Číslo ostatného lesného pozemku']),
                     kind: kind && !/^lesné porasty$/i.test(kind) && !/^\d+$/.test(kind) ? kind : null
                 };
@@ -878,6 +903,52 @@
         return Promise.all([level2, level3.catch(() => null)]).then(r => ({ label: r[0], l3: r[1] }));
     }
 
+    // Tree species codes of the forest management plans (decree 297/2011).
+    // Codes not listed here are shown as they are.
+    const SPECIES = {
+        SM: 'spruce', JD: 'fir', BO: 'Scots pine', BC: 'black pine', SC: 'larch', KS: 'dwarf pine',
+        DG: 'Douglas fir', VJ: 'Weymouth pine', LB: 'stone pine',
+        BK: 'beech', DZ: 'sessile oak', DL: 'pedunculate oak', CR: 'Turkey oak', DC: 'red oak', DP: 'downy oak',
+        HB: 'hornbeam', JH: 'sycamore', JM: 'Norway maple', JP: 'field maple', JS: 'ash', BH: 'wych elm',
+        BR: 'birch', JL: 'black alder', LM: 'small-leaved lime', LV: 'large-leaved lime', AG: 'black locust',
+        OS: 'aspen', TB: 'white poplar', TC: 'black poplar', TS: 'hybrid poplar', VB: 'white willow',
+        JB: 'rowan', CS: 'wild cherry', OC: 'black walnut', GJ: 'sweet chestnut'
+    };
+
+    function speciesText(list) {
+        return list.map(s => esc(SPECIES[s.c] || s.c) + (s.p === null ? '' : '&nbsp;' + s.p + '&nbsp;%')).join(', ');
+    }
+
+    // Age and species per storey. Ages are from the year the stand's forest
+    // management plan started and are carried forward to the current year.
+    function storeysHtml(stand) {
+        const list = stand.storeys.filter(s => s.age !== null || s.sp.length);
+        if (!list.length) return '';
+        const now = new Date().getFullYear();
+        const grown = stand.year ? Math.max(0, now - stand.year) : 0;
+        const main = list[0];
+        let html = '';
+        if (!main.sp.length && !main.age) {
+            html += '<div class="age">No trees recorded' + (stand.year ? ' in ' + stand.year : '') + '</div>';
+        } else {
+            html += '<div class="age">' + (main.age === null ? 'Age unknown' : 'About ' + (main.age + grown) + ' years old') + '</div>';
+            // Height is from the plan year too; young stands outgrow it quickly, so
+            // it is only shown where a few years make little difference.
+            const tall = main.h && main.age >= 40 ? ' &middot; about ' + main.h + '&nbsp;m tall' : '';
+            if (main.sp.length) html += '<div class="species">' + speciesText(main.sp) + tall + '</div>';
+        }
+        list.slice(1).forEach(s => {
+            const label = s.et === 9 ? 'Scattered older trees' : (s.age !== null && main.age !== null && s.age > main.age ? 'Older storey' : 'Younger storey');
+            html += '<div class="storey">' + label + (s.age === null ? '' : ', about ' + (s.age + grown) + ' y') +
+                (s.sp.length ? ': ' + speciesText(s.sp) : '') + '</div>';
+        });
+        if (stand.year) {
+            html += '<div class="asof">From the ' + stand.year + ' forest plan, age carried forward to ' + now +
+                '. Areas logged or damaged since then are younger.</div>';
+        }
+        return html;
+    }
+
     const ZONES = [null, 'oak', 'beech-oak', 'oak-beech', 'beech', 'fir-beech', 'spruce-beech-fir', 'spruce', 'dwarf pine'];
 
     // The live answer wins when there is one; the pack answer is shown
@@ -899,10 +970,7 @@
         // Only for answers that came from the simplified pack and are final.
         const fromPack = slots.filter(s => !s.busy && settled(s) === s.pack && s.pack && s.pack.state === 'ok');
         if (!fromPack.length) return '';
-        const far = Math.max.apply(null, fromPack.map(s => s.pack.approx));
-        return '<div class="note">' + (far
-            ? 'Nearest mapped area, about ' + far + ' m away. '
-            : '') + 'Simplified boundaries, may be off by up to 200 m.</div>';
+        return '<div class="note">Forest type boundaries are simplified, may be off by up to 200 m.</div>';
     }
 
     function render(st) {
@@ -943,13 +1011,14 @@
             }
             if (stand && stand.state === 'ok') {
                 const s = stand.items[0], cat = CATEGORY[s.kl];
+                body += storeysHtml(s);
                 body += '<div>';
                 if (cat) body += '<span class="category-tag ' + cat.cls + '">' + cat.text + ' forest</span>';
                 const what = (s.kind ? esc(s.kind) : 'Stand') + (s.no ? ' ' + esc(s.no) : '');
                 body += '<span class="area">' + what + (s.ha !== null ? ' &middot; ' + s.ha.toFixed(2) + ' ha' : '') + '</span>';
                 body += '</div>';
             }
-            body += precisionNote([st.stand, st.type]);
+            body += precisionNote([st.type]);
             body += '<div class="source">Source: <a href="https://web.nlcsk.org" target="_blank" rel="noopener">NLC SR</a></div>';
             html += section('Forest', body, forestBusy);
         } else if (!stand || !type) {
@@ -1008,15 +1077,21 @@
 
         Object.keys(SLOTS).forEach(key => {
             const def = SLOTS[key], slot = st[key];
-            lookup(def.pack, ll)
-                .then(r => { slot.pack = r.state === 'ok' ? Object.assign(shape(def, def.fromPack, r.items, r.approx), { approx: r.approx }) : r; })
-                .catch(() => { slot.pack = { state: 'err' }; })
-                .then(paint);
-            if (!online || !def.live) { slot.busy = false; return; }
-            fetchJson(identifyUrl(def.live, ll))
+            const askLive = () => fetchJson(identifyUrl(def.live, ll))
                 .then(j => { slot.live = shape(def, def.fromLive, (j.results || []).map(r => r.attributes || {})); })
                 .catch(() => { slot.live = { state: 'err' }; })
                 .then(() => { slot.busy = false; paint(); });
+            const canLive = online && !!def.live;
+            if (!canLive || def.liveIsFallback) slot.busy = false;
+
+            lookup(def.pack, ll)
+                .then(r => { slot.pack = r.state === 'ok' ? Object.assign(shape(def, def.fromPack, r.items, r.approx), { approx: r.approx }) : r; })
+                .catch(() => {
+                    slot.pack = { state: 'err' };
+                    if (canLive && def.liveIsFallback) { slot.busy = true; askLive(); }
+                })
+                .then(paint);
+            if (canLive && !def.liveIsFallback) askLive();
         });
 
         if (online) {

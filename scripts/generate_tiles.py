@@ -5,7 +5,7 @@ Queries ArcGIS REST API for features within each z12 tile covering Slovakia,
 saves results as GeoJSON files under data/{source}/{z}/{x}/{y}.json.
 
 Usage:
-    python3 scripts/generate_tiles.py [--source jprl|lestypy|geo] [--workers 4]
+    python3 scripts/generate_tiles.py [--source lestypy|geo] [--workers 4]
 
 Requires: Python 3.6+ (stdlib only, no dependencies)
 """
@@ -39,11 +39,8 @@ RETRY_DELAY = 5  # seconds (multiplied by attempt number)
 EMPTY_MANIFEST = '.empty_tiles'
 
 SOURCES = {
-    'jprl': {
-        'url': 'https://gis.nlcsk.org/arcgis/rest/services/MPRV/JPRL_ZBGIS/MapServer/1/query',
-        'fields': 'KL,Plocha,OBJECTID',
-        'group': 'forest',
-    },
+    # Forest stands are no longer fetched here: they come from NLC's open
+    # data with full geometry, age and species (see build_stands.py).
     'lestypy': {
         'url': 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/0/query',
         'fields': 'NLT1,NHSLT,hlLT,KAT,OBJECTID',

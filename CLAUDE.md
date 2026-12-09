@@ -14,11 +14,13 @@ Deployed via GitHub Pages from the `main` branch (no build step, `.nojekyll`).
 index.html            — Entire app (HTML + CSS + JS inline)
 sw.js                 — Service worker (app shell + map tile caching)
 lib/leaflet/          — Leaflet 1.9.4, vendored (no CDN at runtime)
-data/*.pack           — Binary data packs read by the app (jprl, lestypy, geo)
+data/*.pack           — Binary data packs read by the app (stands, lestypy, geo)
 data/packs.json       — Pack manifest (file, bytes, hash, version)
-data/{src}/12/x/y.json— Raw GeoJSON tiles, input of build_packs.py only (the app never loads them)
-scripts/generate_tiles.py — Downloads the raw tiles from the ArcGIS servers
-scripts/build_packs.py    — Builds data/*.pack + data/packs.json from the raw tiles
+data/{src}/12/x/y.json— Raw GeoJSON tiles (lestypy, geo), input of build_packs.py only; data/jprl/ is unused legacy
+scripts/hxpack.py         — Pack format writer + manifest update (shared)
+scripts/build_stands.py   — Builds data/stands.pack from NLC open data (age, species, 8 m geometry)
+scripts/generate_tiles.py — Downloads the raw lestypy/geo tiles from the ArcGIS servers
+scripts/build_packs.py    — Builds lestypy.pack and geo.pack from the raw tiles
 .github/workflows/refresh-data.yml — Yearly/manual: generate tiles, build packs, commit
 manifest.json, icon-*.png — PWA manifest and icons
 ```
@@ -29,7 +31,8 @@ manifest.json, icon-*.png — PWA manifest and icons
 - **Branch:** `main` only; the live site deploys from it.
 - **After changing `index.html` only:** nothing else to do. The service worker serves the cached page, refetches it in the background and shows "New version ready — tap to reload" when it differs.
 - **After changing `sw.js` or files in `lib/`:** bump `VERSION` in `sw.js`.
-- **After changing data:** run `python3 scripts/build_packs.py` and commit the packs + `packs.json`. No version bump needed (packs are addressed by content hash).
+- **After changing data:** run `python3 scripts/build_packs.py` (types, geology) or `python3 scripts/build_stands.py --download DIR` (stands; needs `pip install numpy shapely pyproj`, downloads ~470 MB) and commit the packs + `packs.json`. No version bump needed (packs are addressed by content hash).
+- **Stands data is yearly:** NLC publishes a new dataset per year under a new catalogue id. Update `DATASETS` in `build_stands.py`. Files sit behind SharePoint share links that need the redirect cookies (handled in the script). The description CSV is Windows-1250 although declared UTF-8; the GeoPackage is EPSG:5514.
 - **Testing:** needs a static server with HTTP Range support (`python -m http.server` has none; the app then falls back to downloading whole packs). The source map servers must be mocked or reachable.
 
 ## Architecture
@@ -52,19 +55,20 @@ Every tap asks all sources, whatever layers are shown. The popup renders progres
 
 | Slot  | Pack      | Live service (ArcGIS REST identify)         | Shows |
 |-------|-----------|----------------------------------------------|-------|
-| stand | `jprl`    | gis.nlcsk.org `MPRV/JPRL_ZBGIS`              | category H/O/U, stand area |
+| stand | `stands`  | gis.nlcsk.org `MPRV/JPRL_ZBGIS` (fallback only) | age + species per storey, category H/O/U, stand number, area, other forest land kind |
 | type  | `lestypy` | gis.nlcsk.org `Inspire/LesneTypy`            | forest type, HSLT, vegetation zone |
 | geo   | `geo`     | none: the GM50 service stopped publishing descriptions (index codes only) | Popis, Útvar, Vek1, Súvrstvie |
 | —     | —         | EEA `EcosystemTypeMap` (L2) + `EUNIS/Mosaic_*` ImageServers (L3) | EUNIS habitat, online only |
 
-- The **pack answer is shown immediately**. When online, the **live answer replaces it** (an empty live answer counts: "nothing here"). If the live service fails, the pack answer stays with a "simplified boundaries" note.
+- The **pack answer is shown immediately**. For forest type, when online, the **live answer replaces it** (an empty live answer counts: "nothing here"); if the live service fails, the pack answer stays with a "simplified boundaries" note. For stands the pack is authoritative (it is accurate to ~8 m and the only source of age/species); the live service is asked only when the pack cannot be read (`liveIsFallback`). The live service returns category as a label ("lesy hospodárske"), not a code.
+- **Age:** `VEK` in the source is the storey's age in the plan's first year (`RZP`, 2016–2025). The app shows `VEK + (current year − RZP)` and says which plan year it comes from. Main storey = storey 0, else the largest of 1–4; storey 9 = scattered older trees. Species codes follow decree 297/2011 (`SPECIES` map in index.html; unknown codes are shown raw).
 - Live identify uses a synthetic 0.001° extent / 101 px display so tolerance is ~2 m at every zoom.
-- Pack polygons were simplified at 0.002° (~200 m) by `generate_tiles.py`; taps that fall in a sliver between polygons snap to the nearest polygon within the pack's `snap` distance and say so.
+- `lestypy` and `geo` polygons were simplified at 0.002° (~200 m) by `generate_tiles.py`; taps that fall in a sliver between polygons snap to the nearest polygon within the pack's `snap` distance (geology says so).
 - All strings from data or services go through `esc()` before entering HTML.
 
 ### Data packs (`HXP1`)
 
-Format is documented at the top of `scripts/build_packs.py`. Per pack: magic, JSON header (grid, attribute schema, string dictionaries), directory of tile offsets, then one varint/delta-encoded blob per zoom-12 tile. Point-in-polygon is even-odd over all rings (holes and multi-part polygons).
+Format is documented at the top of `scripts/hxpack.py`. Per pack: magic, JSON header (grid, attribute schema, string dictionaries), directory of tile offsets, then one varint/delta-encoded blob per zoom-12 tile. Attributes are `dict`, `num` or `group` (repeated nested fields, used for storeys and species). Keep headers small: online they are fetched whole before the first tap. Point-in-polygon is even-odd over all rings (holes and multi-part polygons).
 
 - Online: `readRange()` fetches header+directory once per session, then one Range request per tapped tile. ETag mismatch between requests → reload the pack header.
 - Offline: "Save data for offline" stores whole packs in Cache `hxsk-packs-1` under `data/x.pack?h=<hash>` plus `data/packs.saved.json`; `loadPack()` prefers the saved copy.

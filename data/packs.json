@@ -1,13 +1,13 @@
 {
- "version": "1419222ae4aa",
+ "version": "a5ecefb59534",
  "built": "2026-12-09",
  "packs": [
   {
-   "id": "jprl",
-   "file": "jprl.pack",
-   "bytes": 11233859,
-   "head": 8937,
-   "hash": "8a686315d8a23139"
+   "id": "stands",
+   "file": "stands.pack",
+   "bytes": 41155301,
+   "head": 10117,
+   "hash": "632cb805bbc3ef56"
   },
   {
    "id": "lestypy",
