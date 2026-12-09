@@ -92,7 +92,7 @@ def fetch_json(url):
         try:
             req = urllib.request.Request(url, headers={
                 'User-Agent': 'HabitatExplorer-TileGen/1.0',
-                'Referer': 'https://mrkva.github.io/slovak-habitat-explorer/',
+                'Referer': 'https://mrkva.github.io/habitat-explorer-sk/',
             })
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode('utf-8'))

@@ -15,6 +15,11 @@ on:
           - jprl
           - lestypy
           - geo
+      force:
+        description: 'Re-download tiles that already exist'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   generate:
@@ -33,7 +38,16 @@ jobs:
           if [ -n "${{ inputs.source }}" ]; then
             SOURCE_ARG="--source ${{ inputs.source }}"
           fi
-          python3 scripts/generate_tiles.py --resume $SOURCE_ARG
+          # Scheduled runs refresh everything; a manual run can instead only
+          # fill in tiles that are missing (force unchecked).
+          FORCE_ARG="--force"
+          if [ "${{ inputs.force }}" = "false" ]; then
+            FORCE_ARG=""
+          fi
+          python3 scripts/generate_tiles.py $FORCE_ARG $SOURCE_ARG
+
+      - name: Build data packs
+        run: python3 scripts/build_packs.py
 
       - name: Commit and push
         run: |

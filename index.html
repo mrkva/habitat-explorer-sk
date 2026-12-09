@@ -2,37 +2,50 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="description" content="Interactive map of Slovak forests and geology. Tap to identify habitat types, forest classification, and geological formations.">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Habitat SK">
     <meta name="theme-color" content="#1a5c1a">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon-192.png">
     <title>Habitat Explorer SK</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="lib/leaflet/leaflet.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { height: 100%; width: 100%; }
-        #map { height: 100%; width: 100%; cursor: default; }
+        html, body { height: 100%; width: 100%; overflow: hidden; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        #map { height: 100%; width: 100%; cursor: default; background: #e8ece4; }
         .leaflet-grab { cursor: default !important; }
         .leaflet-dragging .leaflet-grab { cursor: default !important; }
+
+        /* Keep controls clear of the notch / home indicator in standalone mode */
+        .leaflet-top { top: env(safe-area-inset-top, 0px); }
+        .leaflet-bottom { bottom: env(safe-area-inset-bottom, 0px); }
+        .leaflet-left { left: env(safe-area-inset-left, 0px); }
+        .leaflet-right { right: env(safe-area-inset-right, 0px); }
 
         .leaflet-control-layers { max-height: 80vh; overflow-y: auto; }
         .leaflet-control-layers-expanded { padding: 8px 12px; }
         .leaflet-control-layers label { font-size: 14px; padding: 2px 0; }
+        .layers-note { font-size: 11px; color: #999; padding: 6px 0 0; border-top: 1px solid #eee; margin-top: 4px; }
+
+        .hx-bar a { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #444; text-decoration: none; }
+        .hx-bar a svg { width: 18px; height: 18px; }
+        .hx-bar a.watching { color: #2563eb; }
+        .hx-bar a.following { color: white; background: #2563eb; }
 
         #opacity-panel {
-            position: absolute; bottom: 30px; left: 10px; z-index: 1000;
+            position: absolute; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); z-index: 1000;
             background: white; border-radius: 8px; padding: 0;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 12px;
             max-height: 60vh; overflow-y: auto;
         }
         #opacity-toggle {
             padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 13px;
-            user-select: none; display: flex; align-items: center; gap: 6px;
+            user-select: none; -webkit-user-select: none; display: flex; align-items: center; gap: 6px;
         }
         #opacity-toggle .arrow { font-size: 10px; transition: transform 0.2s; }
         #opacity-toggle .arrow.open { transform: rotate(90deg); }
@@ -42,17 +55,19 @@
         .opacity-row input[type="range"] { width: 80px; }
         .opacity-row .pct { width: 30px; text-align: right; font-size: 11px; color: #888; }
 
-        .fi { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; max-width: 280px; line-height: 1.5; }
+        .fi { font-size: 14px; max-width: 280px; min-width: 200px; line-height: 1.5; }
         .fi .section { border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px; }
         .fi .section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-        .fi .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 4px; padding: 0; color: #999; }
+        .fi .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 4px; padding: 0; color: #999; display: flex; align-items: center; gap: 6px; }
+        .fi .busy { width: 9px; height: 9px; border: 2px solid #ddd; border-top-color: #888; border-radius: 50%; animation: spin 0.8s linear infinite; }
         .fi .eunis-label { font-size: 17px; font-weight: 700; color: #2563eb; margin-bottom: 2px; }
         .fi .eunis-l1 { font-size: 13px; color: #666; margin-bottom: 6px; }
         .fi .type-name { font-size: 17px; font-weight: 700; color: #1a5c1a; margin-bottom: 4px; }
-        .fi .hslt-name { font-size: 14px; color: #555; margin-bottom: 6px; }
+        .fi .hslt-name { font-size: 14px; color: #555; margin-bottom: 4px; }
+        .fi .zone { font-size: 13px; color: #666; margin-bottom: 6px; }
         .fi .category-tag {
             display: inline-block; padding: 2px 10px; border-radius: 4px;
-            font-size: 12px; font-weight: 600; color: white; margin-bottom: 4px;
+            font-size: 12px; font-weight: 600; color: white; margin: 0 6px 4px 0;
         }
         .fi .cat-H { background: #d97706; }
         .fi .cat-O { background: #059669; }
@@ -60,71 +75,77 @@
         .fi .area { font-size: 13px; color: #777; }
         .fi .geo-name { font-size: 15px; font-weight: 600; color: #8b5e3c; margin: 4px 0 2px; }
         .fi .geo-age { font-size: 13px; color: #666; margin-bottom: 6px; }
-        .fi .loading { color: #888; font-style: italic; }
-        .fi .error { color: #666; }
-        .fi .unavailable { font-size: 12px; color: #b91c1c; font-style: italic; }
+        .fi .loading { color: #999; font-style: italic; font-size: 13px; }
+        .fi .muted { font-size: 13px; color: #888; }
+        .fi .note { font-size: 11px; color: #92400e; background: #fef3c7; border-radius: 4px; padding: 3px 7px; margin-top: 5px; }
         .fi .source { font-size: 11px; color: #aaa; margin-top: 4px; }
         .fi .source a { color: #999; text-decoration: none; }
-        .fi .source a:hover { text-decoration: underline; color: #666; }
+        .fi .coords {
+            display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
+            font: inherit; font-size: 12px; color: #888; margin-top: 8px; border-top: 1px solid #eee; padding: 6px 0 0;
+        }
+        .fi .coords:active { color: #1a5c1a; }
 
         #offline-btn {
-            position: absolute; bottom: 30px; right: 10px; z-index: 1000;
+            position: absolute; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); z-index: 1000;
             background: #1a5c1a; color: white; border: none; border-radius: 8px;
             padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-family: inherit;
         }
         #offline-btn:active { background: #145214; }
         #offline-btn.ready { background: #555; }
         #offline-panel {
-            position: absolute; bottom: 72px; right: 10px; z-index: 1000;
+            position: absolute; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); z-index: 1100;
             background: white; border-radius: 10px; padding: 14px 16px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.3); font-size: 13px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            display: none; width: 240px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3); font-size: 13px; line-height: 1.45;
+            display: none; width: 260px; max-width: calc(100vw - 20px);
         }
         #offline-panel h3 { font-size: 14px; margin: 0 0 8px; color: #333; }
-        #offline-panel .info { font-size: 12px; color: #777; margin-bottom: 10px; }
+        #offline-panel .info { font-size: 13px; color: #444; margin-bottom: 10px; }
+        #offline-panel .info p { margin: 0 0 6px; }
+        #offline-panel .info .small { font-size: 12px; color: #777; }
         #offline-panel .actions { display: flex; flex-direction: column; gap: 8px; }
         #offline-panel button {
             padding: 10px; border: none; border-radius: 6px;
-            font-size: 13px; font-weight: 600; cursor: pointer;
-            font-family: inherit;
+            font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
         }
         #offline-panel .primary { background: #1a5c1a; color: white; }
         #offline-panel .primary:active { background: #145214; }
-        #offline-panel .secondary { background: #f3f4f6; color: #333; }
-        #offline-panel .secondary:active { background: #e5e7eb; }
         #offline-panel .danger { background: none; color: #999; font-size: 12px; font-weight: 400; padding: 6px; }
         #offline-panel .danger:active { color: #e11; }
-        #offline-panel .warn { font-size: 11px; color: #b45309; margin: 6px 0; padding: 6px 8px; background: #fef3c7; border-radius: 4px; }
-        #offline-panel .bar-bg {
-            background: #e5e7eb; border-radius: 4px; height: 8px; margin: 6px 0; overflow: hidden;
-        }
-        #offline-panel .bar-fill {
-            background: #1a5c1a; height: 100%; width: 0%; transition: width 0.3s; border-radius: 4px;
-        }
+        #offline-panel .warn { font-size: 12px; color: #92400e; margin: 0 0 8px; padding: 6px 8px; background: #fef3c7; border-radius: 4px; }
+        #offline-panel .bar-bg { background: #e5e7eb; border-radius: 4px; height: 8px; margin: 6px 0; overflow: hidden; }
+        #offline-panel .bar-fill { background: #1a5c1a; height: 100%; width: 0%; transition: width 0.2s; border-radius: 4px; }
         #offline-panel .progress-text { font-size: 12px; color: #555; text-align: center; }
 
-        #hint {
-            position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000;
+        #hint, #toast, #net {
+            position: absolute; left: 50%; transform: translateX(-50%); z-index: 1000;
             background: rgba(0,0,0,0.75); color: white; border-radius: 20px;
-            padding: 8px 18px; font-size: 13px; font-weight: 500;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            pointer-events: none; opacity: 1; transition: opacity 0.5s;
+            padding: 8px 18px; font-size: 13px; font-weight: 500; white-space: nowrap;
+            pointer-events: none; transition: opacity 0.4s;
         }
-        #hint.hidden { opacity: 0; }
+        #hint { top: calc(10px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 120px); white-space: normal; text-align: center; }
+        #toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); opacity: 0; max-width: calc(100vw - 40px); white-space: normal; text-align: center; }
+        #toast.show { opacity: 1; }
+        #net { top: calc(10px + env(safe-area-inset-top, 0px)); background: #92400e; display: none; padding: 5px 14px; font-size: 12px; }
+        body.is-offline #net { display: block; }
+        body.is-offline #hint { display: none; }
+        .hidden { opacity: 0; }
+
+        #update {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 9000; display: none;
+            background: #2563eb; color: white; text-align: center; border: none; width: 100%;
+            padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+        }
 
         #splash {
             position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;
             background: #1a5c1a; display: flex; flex-direction: column;
             align-items: center; justify-content: center;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: white; transition: opacity 0.4s;
+            color: white; transition: opacity 0.3s;
         }
-        #splash.hidden { opacity: 0; pointer-events: none; }
+        #splash.hidden { pointer-events: none; }
         #splash h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
-        #splash p { font-size: 14px; opacity: 0.7; }
         #splash .spinner {
             width: 32px; height: 32px; margin-top: 20px;
             border: 3px solid rgba(255,255,255,0.3); border-top-color: white;
@@ -132,62 +153,58 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        #help-btn {
-            position: absolute; top: 100px; left: 10px; z-index: 1000;
-            background: white; color: #555; border: none; border-radius: 4px;
-            width: 32px; height: 32px; font-size: 16px; font-weight: 700; cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3); line-height: 32px; text-align: center;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
         #help-panel {
-            position: absolute; top: 140px; left: 10px; z-index: 1000;
+            position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(54px + env(safe-area-inset-left, 0px)); z-index: 1100;
             background: white; border-radius: 10px; padding: 16px 18px;
             box-shadow: 0 2px 12px rgba(0,0,0,0.3);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 13px; line-height: 1.6; color: #333;
-            display: none; width: 280px; max-height: 70vh; overflow-y: auto;
+            display: none; width: 290px; max-width: calc(100vw - 64px); max-height: 75vh; overflow-y: auto;
         }
         #help-panel h3 { font-size: 15px; margin: 0 0 10px; color: #1a5c1a; }
         #help-panel h4 { font-size: 13px; margin: 12px 0 4px; color: #555; }
         #help-panel p { margin: 0 0 6px; color: #555; }
         #help-panel .close-help {
-            position: absolute; top: 8px; right: 12px;
-            background: none; border: none; font-size: 18px; color: #999; cursor: pointer;
+            position: absolute; top: 4px; right: 6px; width: 36px; height: 36px;
+            background: none; border: none; font-size: 20px; color: #999; cursor: pointer;
         }
     </style>
 </head>
 <body>
     <div id="splash">
         <h1>Habitat Explorer SK</h1>
-        <p>Loading map...</p>
         <div class="spinner"></div>
     </div>
+    <button id="update">New version ready &mdash; tap to reload</button>
     <div id="map"></div>
     <div id="hint">Tap anywhere to identify habitat, forest &amp; geology</div>
-    <button id="help-btn">?</button>
+    <div id="net">No connection &mdash; using saved data</div>
+    <div id="toast" role="status"></div>
     <div id="help-panel">
-        <button class="close-help" id="close-help">&times;</button>
+        <button class="close-help" id="close-help" aria-label="Close">&times;</button>
         <h3>Habitat Explorer SK</h3>
         <h4>How to use</h4>
-        <p>Tap anywhere on the map to identify the habitat, forest classification, and geological formation at that point.</p>
-        <p>Use the layer control (top right, below this) to toggle visual overlays: Tree species, EUNIS habitats, and Geological map.</p>
-        <h4>Offline mode</h4>
-        <p><strong>Save all of Slovakia</strong> downloads map tiles and data for the entire country so the app works without an internet connection.</p>
-        <p>This includes base map tiles (zoom 10&ndash;14), EUNIS habitat overlay tiles, and vector data for forest and geology queries. Total size is approximately 200&ndash;400 MB.</p>
-        <p>Once saved, you can tap anywhere in Slovakia to see habitat, forest, and geology information even when offline.</p>
-        <p><strong>Clear saved data</strong> removes all cached tiles and data.</p>
+        <p>Tap anywhere on the map to see the habitat, forest type and geology at that point. Tap the coordinates in the result to copy them.</p>
+        <p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>
+        <p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>
+        <h4>Without a connection</h4>
+        <p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 22 MB). After that, tapping the map works anywhere in the country with no signal.</p>
+        <p>Saved boundaries are simplified and can be off by up to 200 m. With a connection the app checks the exact answer with the source servers and corrects the result.</p>
+        <p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>
+        <p>EUNIS habitat needs a connection.</p>
         <h4>Data sources</h4>
-        <p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS Level 2 &amp; 3)</p>
+        <p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>
         <p><strong>Forest:</strong> NLC SR &mdash; forest types, stands, tree species</p>
-        <p><strong>Geology:</strong> SG&Uacute;D&Scaron; &mdash; Geological map 1:50k</p>
+        <p><strong>Geology:</strong> SG&Uacute;D&Scaron; &mdash; Geological map 1:50 000</p>
+        <p><strong>Base map:</strong> &copy; OpenStreetMap contributors; satellite &copy; Esri</p>
     </div>
     <button id="offline-btn">Offline</button>
     <div id="offline-panel">
-        <h3>Offline mode</h3>
-        <div class="info" id="offline-info">Checking...</div>
+        <h3>Offline</h3>
+        <div class="info" id="offline-info"></div>
         <div class="actions" id="offline-actions">
-            <button class="primary" id="save-all-sk">Save all of Slovakia</button>
-            <button class="danger" id="clear-cache">Clear all saved data</button>
+            <button class="primary" id="save-data" style="display:none"></button>
+            <button class="danger" id="clear-legacy" style="display:none">Remove map download from the old version</button>
+            <button class="danger" id="clear-cache">Clear saved data and map tiles</button>
         </div>
         <div id="offline-progress" style="display:none;">
             <div class="bar-bg"><div class="bar-fill" id="offline-bar"></div></div>
@@ -199,663 +216,1014 @@
         <div id="opacity-sliders"></div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="lib/leaflet/leaflet.js"></script>
     <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js').then(function(reg) {
-                // Force SW update check on every launch
-                reg.update();
-                // When a new SW is waiting, prompt user to reload
-                function promptUpdate(worker) {
-                    if (!worker) return;
-                    var banner = document.createElement('div');
-                    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#2563eb;color:white;text-align:center;padding:10px 16px;font:600 14px -apple-system,sans-serif;cursor:pointer;';
-                    banner.textContent = 'New version available — tap to update';
-                    banner.addEventListener('click', function() {
-                        worker.postMessage({ type: 'SKIP_WAITING' });
-                    });
-                    document.body.appendChild(banner);
-                }
-                if (reg.waiting) promptUpdate(reg.waiting);
-                reg.addEventListener('updatefound', function() {
-                    var newWorker = reg.installing;
-                    newWorker.addEventListener('statechange', function() {
-                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                            promptUpdate(newWorker);
-                        }
-                    });
-                });
-                // Reload when the new SW takes over
-                var refreshing = false;
-                navigator.serviceWorker.addEventListener('controllerchange', function() {
-                    if (refreshing) return;
-                    refreshing = true;
-                    location.reload();
-                });
+    'use strict';
+
+    // ------------------------------------------------------------ helpers
+
+    const $ = id => document.getElementById(id);
+
+    // Small settings store. Never throws (private mode, storage disabled).
+    const store = {
+        get(key, fallback) {
+            try {
+                const v = localStorage.getItem('hx.' + key);
+                return v === null ? fallback : JSON.parse(v);
+            } catch (e) { return fallback; }
+        },
+        set(key, value) {
+            try { localStorage.setItem('hx.' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+        }
+    };
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function mb(bytes) { return (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0); }
+
+    let toastTimer;
+    function toast(text) {
+        const el = $('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+    }
+
+    function isOnline() { return navigator.onLine !== false; }
+
+    function fetchTimeout(url, options, ms) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), ms);
+        return fetch(url, Object.assign({ signal: ctl.signal }, options || {}))
+            .finally(() => clearTimeout(timer));
+    }
+
+    // ------------------------------------------------------------ updates
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+        navigator.serviceWorker.addEventListener('message', e => {
+            if (e.data && e.data.type === 'UPDATED') $('update').style.display = 'block';
+        });
+        // Ask whether a newer page arrived while this one was loading.
+        window.addEventListener('load', () => {
+            const sw = navigator.serviceWorker.controller;
+            if (sw) setTimeout(() => sw.postMessage({ type: 'HELLO' }), 3000);
+        });
+        // A home-screen app is rarely restarted; look for a new version
+        // whenever it comes back to the foreground.
+        let lastCheck = Date.now();
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 30 * 60 * 1000) return;
+            lastCheck = Date.now();
+            navigator.serviceWorker.getRegistration().then(reg => {
+                if (!reg) return;
+                reg.update().catch(() => {});
+                if (reg.active) reg.active.postMessage({ type: 'CHECK' });
             });
+        });
+    }
+    $('update').addEventListener('click', () => location.reload());
+
+    function setNet() { document.body.classList.toggle('is-offline', !isOnline()); }
+    window.addEventListener('online', setNet);
+    window.addEventListener('offline', setNet);
+    setNet();
+
+    // ------------------------------------------------------------ map
+
+    const SK = { south: 47.73, north: 49.61, west: 16.83, east: 22.57 };
+
+    const view = store.get('view', null);
+    const hasView = view && isFinite(view.lat) && isFinite(view.lng) && isFinite(view.z);
+    const map = L.map('map', { minZoom: 6, maxZoom: 19 })
+        .setView(hasView ? [view.lat, view.lng] : [48.7, 19.5], hasView ? view.z : 8);
+
+    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19
+    });
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; Esri', maxZoom: 19
+    });
+
+    function wms(url, attribution, extra) {
+        return L.tileLayer.wms(url, Object.assign({
+            format: 'image/png', transparent: true, opacity: 0.7, attribution: attribution,
+            maxZoom: 19, updateWhenZooming: false
+        }, extra || {}));
+    }
+
+    const nlcAttr = '&copy; <a href="https://web.nlcsk.org">NLC</a>';
+    const geoAttr = '&copy; <a href="https://www.geology.sk">SG&Uacute;D&Scaron;</a>';
+    const eeaAttr = '&copy; <a href="https://www.eea.europa.eu">EEA</a>';
+
+    // ------------------------------------------------------------ data packs
+    //
+    // Forest stands, forest types and geology for the whole country live in
+    // three binary files (data/*.pack, see scripts/build_packs.py). Online the
+    // app reads only the few kB it needs with HTTP Range requests; "save for
+    // offline" stores the whole files, after which no network is needed.
+
+    const PACK_CACHE = 'hxsk-packs-1';
+    const SAVED_KEY = 'data/packs.saved.json';
+    const LEGACY_CACHE = 'habitat-tiles-v3';
+    const hasCaches = 'caches' in window;
+
+    const packUrl = entry => 'data/' + entry.file + '?h=' + entry.hash;
+
+    let manifestP = null;   // manifest on the server (or the service worker's copy)
+    let savedP = null;      // what is saved on this device
+    const packP = {};       // opened packs by id
+
+    function getManifest() {
+        if (!manifestP) {
+            manifestP = fetchTimeout('data/packs.json', {}, 8000)
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .catch(e => { manifestP = null; throw e; });
+        }
+        return manifestP;
+    }
+
+    function getSaved() {
+        if (!savedP) {
+            savedP = (async () => {
+                if (!hasCaches || !(await caches.has(PACK_CACHE))) return null;
+                const cache = await caches.open(PACK_CACHE);
+                const res = await cache.match(SAVED_KEY);
+                return res ? { cache: cache, manifest: await res.json() } : null;
+            })().catch(() => null);
+        }
+        return savedP;
+    }
+
+    function openPack(id) {
+        if (!packP[id]) {
+            const p = packP[id] = loadPack(id);
+            p.catch(() => { if (packP[id] === p) delete packP[id]; });
+        }
+        return packP[id];
+    }
+
+    async function loadPack(id) {
+        const pack = { id: id, tiles: new Map() };
+        let guess = 65536;
+
+        const saved = await getSaved();
+        const savedEntry = saved && saved.manifest.packs.find(p => p.id === id);
+        if (savedEntry) {
+            const res = await saved.cache.match(packUrl(savedEntry));
+            if (res) { pack.blob = await res.blob(); pack.saved = true; }
+        }
+        if (!pack.blob) {
+            const entry = (await getManifest()).packs.find(p => p.id === id);
+            if (!entry) throw new Error('no such pack');
+            pack.url = packUrl(entry);
+            guess = entry.head;
         }
 
-        var map = L.map('map').setView([48.7, 19.5], 8);
+        // magic, header length, header JSON, tile directory
+        let buf = await readRange(pack, 0, guess, true);
+        if (buf.byteLength < 8 || new DataView(buf).getUint32(0) !== 0x48585031) throw new Error('not a pack file');
+        const headerEnd = 8 + new DataView(buf).getUint32(4, true);
+        if (buf.byteLength < headerEnd) buf = await readRange(pack, 0, headerEnd + 16384, true);
+        pack.head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, headerEnd - 8)));
+        const entries = pack.head.nx * pack.head.ny + 1;
+        pack.base = headerEnd + entries * 4;
+        if (buf.byteLength < pack.base) buf = await readRange(pack, 0, pack.base, true);
+        if (buf.byteLength < pack.base) throw new Error('truncated pack');
+        const dv = new DataView(buf, headerEnd);
+        pack.dir = new Uint32Array(entries);
+        for (let i = 0; i < entries; i++) pack.dir[i] = dv.getUint32(i * 4, true);
+        return pack;
+    }
 
-        var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://openstreetmap.org">OSM</a>', maxZoom: 19
-        }).addTo(map);
-
-        // Dismiss splash screen once base tiles are loaded (or after 5s max)
-        var splash = document.getElementById('splash');
-        function hideSplash() {
-            if (!splash) return;
-            splash.classList.add('hidden');
-            setTimeout(function() { splash.remove(); splash = null; }, 400);
+    async function readRange(pack, start, end, isHead) {
+        if (pack.blob) return new Response(pack.blob.slice(start, end)).arrayBuffer();
+        const res = await fetchTimeout(pack.url, { headers: { Range: 'bytes=' + start + '-' + (end - 1) } }, 15000);
+        if (res.status === 206) {
+            // If the file on the server was replaced after its directory was
+            // read, offsets no longer match: start over with the new file.
+            const tag = res.headers.get('etag');
+            if (isHead) pack.etag = tag;
+            else if (tag && pack.etag && tag !== pack.etag) {
+                const err = new Error('pack changed on server');
+                err.stale = true;
+                throw err;
+            }
+            return res.arrayBuffer();
         }
-        osm.once('load', hideSplash);
-        setTimeout(hideSplash, 5000);
-
-        var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: '&copy; Esri', maxZoom: 19
-        });
-
-        function wms(url, attr, extra) {
-            return L.tileLayer.wms(url, Object.assign({
-                format: 'image/png', transparent: true, opacity: 0.7, attribution: attr
-            }, extra || {}));
+        if (res.status === 200) {          // server without Range support
+            pack.blob = await res.blob();
+            return new Response(pack.blob.slice(start, end)).arrayBuffer();
         }
+        throw new Error('HTTP ' + res.status);
+    }
 
-        var nlcAttr = '&copy; <a href="https://web.nlcsk.org">NLC</a>';
-        var geoAttr = '&copy; <a href="https://www.geology.sk">SG&Uacute;D&Scaron;</a>';
-        var eeaAttr = '&copy; <a href="https://www.eea.europa.eu">EEA</a>';
-
-        var layers = [
-            { id: 'eunis', name: 'EUNIS habitats', group: 'habitat',
-              layer: wms("https://bio.discomap.eea.europa.eu/arcgis/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/WMSServer", eeaAttr, { layers: '0' }), on: false },
-            { id: 'drev', name: 'Tree species', group: 'forest',
-              layer: wms("https://gis.nlcsk.org/arcgis/services/Inspire/DrevinoveZlozenie/MapServer/WmsServer", nlcAttr, { layers: '0' }), on: true },
-            { id: 'geo',  name: 'Geological map 1:50k', group: 'geology',
-              layer: wms("https://ags.geology.sk/arcgis/services/WebServices/GM50/MapServer/WMSServer", geoAttr, { layers: '0', version: '1.1.1' }), on: false }
-        ];
-
-        layers.forEach(function(l) { if (l.on) l.layer.addTo(map); });
-
-        var overlays = {};
-        layers.forEach(function(l) { overlays[l.name] = l.layer; });
-
-        L.control.layers(
-            { "OpenStreetMap": osm, "Satellite": satellite },
-            overlays,
-            { collapsed: true }
-        ).addTo(map);
-
-        setTimeout(function() {
-            var container = document.querySelector('.leaflet-control-layers-overlays');
-            if (!container) return;
-            var note = document.createElement('div');
-            note.innerHTML = '<div style="font-size:11px;color:#999;padding:6px 0 0;border-top:1px solid #eee;margin-top:4px;">Tap info is always available</div>';
-            container.appendChild(note);
-        }, 100);
-
-        var helpBtn = document.getElementById('help-btn');
-        var helpPanel = document.getElementById('help-panel');
-        var helpOpen = false;
-        helpBtn.addEventListener('click', function() {
-            helpOpen = !helpOpen;
-            helpPanel.style.display = helpOpen ? 'block' : 'none';
-        });
-        document.getElementById('close-help').addEventListener('click', function() {
-            helpOpen = false;
-            helpPanel.style.display = 'none';
-        });
-
-        var opacityToggle = document.getElementById('opacity-toggle');
-        var opacitySliders = document.getElementById('opacity-sliders');
-        var opacityOpen = false;
-
-        opacityToggle.addEventListener('click', function() {
-            opacityOpen = !opacityOpen;
-            opacitySliders.style.display = opacityOpen ? 'block' : 'none';
-            opacityToggle.querySelector('.arrow').classList.toggle('open', opacityOpen);
-            if (opacityOpen) buildOpacitySliders();
-        });
-
-        function buildOpacitySliders() {
-            opacitySliders.innerHTML = '';
-            layers.forEach(function(l) {
-                if (!map.hasLayer(l.layer)) return;
-                var row = document.createElement('div');
-                row.className = 'opacity-row';
-                var pct = Math.round(l.layer.options.opacity * 100);
-                row.innerHTML = '<span class="lbl">' + l.name + '</span>'
-                    + '<input type="range" min="0" max="100" value="' + pct + '">'
-                    + '<span class="pct">' + pct + '%</span>';
-                var slider = row.querySelector('input');
-                var pctSpan = row.querySelector('.pct');
-                slider.addEventListener('input', function() {
-                    l.layer.setOpacity(this.value / 100);
-                    pctSpan.textContent = this.value + '%';
-                });
-                opacitySliders.appendChild(row);
-            });
+    // Features of one zoom-12 data tile: [] when empty, null outside the grid.
+    function getTile(pack, tx, ty) {
+        const h = pack.head, ix = tx - h.x0, iy = ty - h.y0;
+        if (ix < 0 || iy < 0 || ix >= h.nx || iy >= h.ny) return Promise.resolve(null);
+        const k = iy * h.nx + ix;
+        let t = pack.tiles.get(k);
+        if (!t) {
+            const a = pack.dir[k], b = pack.dir[k + 1];
+            t = a === b ? Promise.resolve([])
+                : readRange(pack, pack.base + a, pack.base + b).then(buf => decodeTile(h, buf));
+            pack.tiles.set(k, t);
+            t.catch(() => pack.tiles.delete(k));
+            if (pack.tiles.size > 32) pack.tiles.delete(pack.tiles.keys().next().value);
         }
+        return t;
+    }
 
-        map.on('overlayadd overlayremove', function() {
-            if (opacityOpen) buildOpacitySliders();
-        });
-
-        map.locate({ setView: false, maxZoom: 14, enableHighAccuracy: true });
-        map.on('locationfound', function(e) {
-            L.circleMarker(e.latlng, { radius: 8, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.9, weight: 2 })
-                .addTo(map).bindPopup("You are here").openPopup();
-        });
-
-        L.control.scale({ imperial: false }).addTo(map);
-
-        var hint = document.getElementById('hint');
-        map.once('click', function() {
-            hint.classList.add('hidden');
-            setTimeout(function() { hint.remove(); }, 500);
-        });
-
-        var identifySources = [
-            { key: 'eunis',   group: 'eunis',   url: 'https://bio.discomap.eea.europa.eu/arcgis/rest/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/identify', layers: 'all:0', tolerance: '1' },
-            { key: 'jprl',    group: 'forest',  url: 'https://gis.nlcsk.org/arcgis/rest/services/MPRV/JPRL_ZBGIS/MapServer/identify' },
-            { key: 'lestypy', group: 'forest',  url: 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/identify' },
-            { key: 'geo',     group: 'geology', url: 'https://ags.geology.sk/arcgis/rest/services/WebServices/GM50/MapServer/identify', layers: 'all:2', tolerance: '3' }
-        ];
-
-        var categoryLabels = {
-            'H': { text: 'Commercial', cls: 'cat-H' },
-            'O': { text: 'Protective', cls: 'cat-O' },
-            'U': { text: 'Special purpose', cls: 'cat-U' }
+    function decodeTile(h, buf) {
+        const u = new Uint8Array(buf);
+        let p = 0;
+        const vi = () => {
+            let r = 0, m = 1, b;
+            do { b = u[p++]; r += (b & 127) * m; m *= 128; } while (b & 128);
+            return r;
         };
+        const zz = () => { const n = vi(); return n % 2 ? -(n + 1) / 2 : n / 2; };
 
-        function identifyUrl(source, latlng) {
-            var b = map.getBounds(), s = map.getSize();
-            return source.url + '?' + [
-                'geometry=' + latlng.lng + ',' + latlng.lat,
-                'geometryType=esriGeometryPoint', 'sr=4326',
-                'layers=' + (source.layers || 'all'),
-                'tolerance=' + (source.tolerance || '10'),
-                'mapExtent=' + [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(','),
-                'imageDisplay=' + s.x + ',' + s.y + ',96',
-                'returnGeometry=false', 'f=json'
-            ].join('&');
-        }
-
-        function fetchJson(url) {
-            return fetch(url).then(function(r) {
-                if (!r.ok) throw new Error(r.status);
-                return r.json();
-            }).catch(function() {
-                return fetch('https://corsproxy.io/?' + encodeURIComponent(url))
-                    .then(function(r) { return r.json(); });
-            });
-        }
-
-        function findField(attrs, names) {
-            for (var i = 0; i < names.length; i++) {
-                var v = attrs[names[i]];
-                if (v !== undefined && v !== null && v !== '' && v !== 'Null' && v !== '-') return v;
+        const count = vi(), ox = h.ox + zz(), oy = h.oy + zz(), out = [];
+        for (let i = 0; i < count; i++) {
+            const a = {};
+            for (const at of h.attrs) {
+                const v = vi();
+                a[at.name] = v === 0 ? null : at.type === 'dict' ? h.dicts[at.name][v - 1] : v - 1;
             }
-            return null;
-        }
-
-        var DATA_TILE_ZOOM = 12;
-
-        function pointInPolygon(point, ring) {
-            var x = point[0], y = point[1], inside = false;
-            for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-                var xi = ring[i][0], yi = ring[i][1];
-                var xj = ring[j][0], yj = ring[j][1];
-                if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi))
-                    inside = !inside;
-            }
-            return inside;
-        }
-
-        function findFeatureAtPoint(geojson, latlng) {
-            if (!geojson || !geojson.features) return null;
-            var pt = [latlng.lng, latlng.lat];
-            for (var i = 0; i < geojson.features.length; i++) {
-                var f = geojson.features[i];
-                var coords = f.geometry && f.geometry.coordinates;
-                if (!coords || !coords[0]) continue;
-                // Check outer ring, exclude holes
-                if (pointInPolygon(pt, coords[0])) {
-                    var inHole = false;
-                    for (var h = 1; h < coords.length; h++) {
-                        if (pointInPolygon(pt, coords[h])) { inHole = true; break; }
-                    }
-                    if (!inHole) return f;
+            const rings = [];
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (let r = vi(); r > 0; r--) {
+                const n = vi(), c = new Int32Array(n * 2);
+                let x = ox, y = oy;
+                for (let j = 0; j < n; j++) {
+                    x += zz(); y += zz();
+                    c[2 * j] = x; c[2 * j + 1] = y;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x;
+                    if (y < y0) y0 = y; if (y > y1) y1 = y;
                 }
+                rings.push(c);
             }
-            return null;
+            out.push({ a: a, rings: rings, box: [x0, y0, x1, y1] });
         }
+        if (p !== u.length) throw new Error('corrupt data tile');
+        return out;
+    }
 
-        function dataTileUrl(sourceKey, latlng) {
-            var tile = latLngToTile(latlng, DATA_TILE_ZOOM);
-            return './data/' + sourceKey + '/' + DATA_TILE_ZOOM + '/' + tile.x + '/' + tile.y + '.json';
+    // Even-odd over all rings: correct for holes and for multi-part polygons.
+    function inRings(rings, x, y) {
+        let inside = false;
+        for (const c of rings) {
+            for (let i = 0, n = c.length, j = n - 2; i < n; j = i, i += 2) {
+                const xi = c[i], yi = c[i + 1], xj = c[j], yj = c[j + 1];
+                if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+            }
         }
+        return inside;
+    }
 
-        // EUNIS Level 3 mosaic services (ImageServer identify)
-        var EUNIS_MOSAICS = [
-            'https://bio.discomap.eea.europa.eu/arcgis/rest/services/EUNIS/Mosaic_Forest/ImageServer/identify',
-            'https://bio.discomap.eea.europa.eu/arcgis/rest/services/EUNIS/Mosaic_Grassland/ImageServer/identify',
-            'https://bio.discomap.eea.europa.eu/arcgis/rest/services/EUNIS/Mosaic_Heathlands/ImageServer/identify'
-        ];
-
-        function queryEunisLevel3(latlng) {
-            var geom = encodeURIComponent(JSON.stringify({
-                x: latlng.lng, y: latlng.lat,
-                spatialReference: { wkid: 4326 }
-            }));
-            var params = '?geometry=' + geom
-                + '&geometryType=esriGeometryPoint&returnGeometry=false&returnCatalogItems=true&f=json';
-
-            return Promise.all(EUNIS_MOSAICS.map(function(url) {
-                return fetchJson(url + params).catch(function() { return null; });
-            })).then(function(results) {
-                var best = null;
-                results.forEach(function(data) {
-                    if (!data || !data.properties || !data.catalogItems) return;
-                    var values = data.properties.Values;
-                    var items = data.catalogItems.features;
-                    if (!values || !items) return;
-                    for (var i = 0; i < values.length && i < items.length; i++) {
-                        if (values[i] === 'NoData') continue;
-                        var score = parseFloat(values[i]);
-                        if (isNaN(score)) continue;
-                        if (!best || score > best.score) {
-                            var a = items[i].attributes;
-                            if (a.Suit && a.Name_) {
-                                best = { score: score, code: a.Suit, name: a.Name_, desc: a.Descriptio || '' };
-                            }
-                        }
-                    }
-                });
-                return best;
-            });
+    // Distance from a point to the nearest ring edge; kx scales longitude.
+    function distRings(rings, x, y, kx) {
+        let best = Infinity;
+        for (const c of rings) {
+            for (let i = 0, n = c.length, j = n - 2; i < n; j = i, i += 2) {
+                const ax = (c[j] - x) * kx, ay = c[j + 1] - y;
+                const dx = (c[i] - x) * kx - ax, dy = c[i + 1] - y - ay;
+                const len = dx * dx + dy * dy;
+                const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+                const px = ax + t * dx, py = ay + t * dy;
+                const d = px * px + py * py;
+                if (d < best) best = d;
+            }
         }
+        return Math.sqrt(best);
+    }
 
-        // Try data tile first (works offline), fall back to live identify
-        function querySource(src, latlng) {
-            // EUNIS: query Level 2 map + Level 3 mosaics in parallel
-            if (src.key === 'eunis') {
-                return Promise.all([
-                    fetchJson(identifyUrl(src, latlng)).catch(function() { return { results: [] }; }),
-                    queryEunisLevel3(latlng).catch(function() { return null; })
-                ]).then(function(pair) {
-                    var result = pair[0];
-                    result._level3 = pair[1];
-                    return result;
-                });
+    function tileXY(ll, zoom) {
+        const lat = ll.lat * Math.PI / 180, n = Math.pow(2, zoom);
+        return {
+            x: Math.floor((ll.lng + 180) / 360 * n),
+            y: Math.floor((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n)
+        };
+    }
+
+    // What the pack says about a point:
+    //   { state: 'ok', items: [attrs...], approx: metres to the polygon (0 = inside) }
+    //   { state: 'none' }      nothing mapped here
+    //   { state: 'outside' }   outside the data grid (not Slovakia)
+    // Rejects when the pack cannot be read (offline and not saved).
+    async function lookup(id, ll, retried) {
+        try {
+            const pack = await openPack(id), h = pack.head;
+            const t = tileXY(ll, h.zoom);
+            const feats = await getTile(pack, t.x, t.y);
+            if (feats === null) return { state: 'outside' };
+            const x = ll.lng * h.q, y = ll.lat * h.q;
+
+            const hits = feats.filter(f =>
+                x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && inRings(f.rings, x, y));
+            if (hits.length) return { state: 'ok', items: hits.map(f => f.a), approx: 0 };
+
+            // Simplified polygons leave slivers between neighbours. Within the
+            // pack's snap distance, answer with the nearest polygon and say so.
+            const kx = Math.cos(ll.lat * Math.PI / 180), lim = h.snap * h.q;
+            let best = null, bestD = lim;
+            for (const f of feats) {
+                if (x < f.box[0] - lim / kx || x > f.box[2] + lim / kx || y < f.box[1] - lim || y > f.box[3] + lim) continue;
+                const d = distRings(f.rings, x, y, kx);
+                if (d < bestD) { bestD = d; best = f; }
             }
-            var tileUrl = dataTileUrl(src.key, latlng);
-            return fetch(tileUrl).then(function(r) {
-                if (!r.ok) throw new Error(r.status);
-                return r.json();
-            }).then(function(geojson) {
-                var feature = findFeatureAtPoint(geojson, latlng);
-                if (feature) return { results: [{ attributes: feature.properties }] };
-                // Point fell in gap between simplified polygons — try live identify
-                return fetchJson(identifyUrl(src, latlng)).catch(function() { return { results: [] }; });
-            }).catch(function() {
-                return fetchJson(identifyUrl(src, latlng));
-            });
+            if (best) return { state: 'ok', items: [best.a], approx: Math.max(1, Math.round(bestD / h.q * 111320)) };
+            return { state: 'none' };
+        } catch (e) {
+            if (e.stale && !retried) {
+                delete packP[id];
+                manifestP = null;
+                return lookup(id, ll, true);
+            }
+            throw e;
         }
+    }
 
-        var identifyCache = {};
-        function cacheKey(srcKey, latlng) {
-            return srcKey + ':' + (Math.round(latlng.lat * 1000) / 1000) + ',' + (Math.round(latlng.lng * 1000) / 1000);
-        }
+    // ------------------------------------------------------------ layers
 
-        function buildPopup(data, latlng) {
-            var html = '<div class="fi">';
-            var hasEunis = false, hasForest = false, hasGeo = false;
+    const CATEGORY = {
+        H: { text: 'Commercial', cls: 'cat-H' },
+        O: { text: 'Protective', cls: 'cat-O' },
+        U: { text: 'Special purpose', cls: 'cat-U' }
+    };
 
-            // EUNIS habitat
-            if (data.eunis && data.eunis._error) {
-                html += '<div class="section"><div class="section-label">Habitat</div>';
-                html += '<div class="unavailable">EEA service unavailable</div></div>';
-            } else if (data.eunis) {
-                var l3 = data.eunis._level3;
-                var ae = (data.eunis.results && data.eunis.results.length > 0) ? data.eunis.results[0].attributes : {};
-                var label = findField(ae, ['Raster.Label', 'Label']);
-                if (l3 || label) {
-                    html += '<div class="section"><div class="section-label">Habitat</div>';
-                    // Show Level 2 as primary, Level 3 as detail only if it refines the same category
-                    if (label) {
-                        html += '<div class="eunis-label">' + label + '</div>';
-                        if (l3 && label.charAt(0) === l3.code.charAt(0)) {
-                            html += '<div class="eunis-l1">' + l3.code + ' - ' + l3.name + '</div>';
-                        }
-                    } else if (l3) {
-                        html += '<div class="eunis-label">' + l3.code + ' - ' + l3.name + '</div>';
-                    }
-                    html += '<div class="source">Source: <a href="https://www.eea.europa.eu" target="_blank">EEA</a></div>';
-                    html += '</div>';
-                    hasEunis = true;
-                }
-            }
+    const layers = [
+        { id: 'eunis', name: 'EUNIS habitats',
+          layer: wms('https://bio.discomap.eea.europa.eu/arcgis/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/WMSServer', eeaAttr, { layers: '0' }), on: false },
+        { id: 'drev', name: 'Tree species',
+          layer: wms('https://gis.nlcsk.org/arcgis/services/Inspire/DrevinoveZlozenie/MapServer/WmsServer', nlcAttr, { layers: '0' }), on: true },
+        { id: 'geo', name: 'Geological map 1:50k',
+          layer: wms('https://ags.geology.sk/arcgis/services/WebServices/GM50/MapServer/WMSServer', geoAttr, { layers: '0', version: '1.1.1' }), on: false }
+    ];
 
-            var forestErr = (data.jprl && data.jprl._error) && (data.lestypy && data.lestypy._error);
-            if (forestErr) {
-                html += '<div class="section"><div class="section-label">Forest</div>';
-                html += '<div class="unavailable">NLC service unavailable</div></div>';
-            }
-            var forestHtml = '';
-            if (!forestErr && data.lestypy && data.lestypy.results && data.lestypy.results.length > 0) {
-                var a = data.lestypy.results[0].attributes;
-                var hlavny = findField(a, ['Hlavny_lesny_typ', 'Hlavny lesny typ', 'HLAVNY_LESNY_TYP',
-                    'Nazov_lesneho_typu_1', 'Nazov lesneho typu 1', 'NAZOV_LESNEHO_TYPU_1',
-                    'nazov_lesneho_typu_1', 'Nazov_lesneho_typu', 'NAZOV', 'hlLT', 'NLT1']);
-                var hslt = findField(a, ['Nazov_HSLT', 'Nazov HSLT', 'NAZOV_HSLT', 'nazov_hslt', 'HSLT', 'NHSLT']);
-                if (hlavny) { forestHtml += '<div class="type-name">' + hlavny + '</div>'; hasForest = true; }
-                if (hslt) { forestHtml += '<div class="hslt-name">' + hslt + '</div>'; hasForest = true; }
-            }
-            if (!forestErr && data.jprl && data.jprl.results && data.jprl.results.length > 0) {
-                var aj = data.jprl.results[0].attributes;
-                var kl = findField(aj, ['KL', 'kl', 'Kategoria lesa', 'Kategoria_lesa']);
-                var cat = kl ? categoryLabels[kl] : null;
-                if (cat) { forestHtml += '<div><span class="category-tag ' + cat.cls + '">' + cat.text + '</span></div>'; hasForest = true; }
-                var area = findField(aj, ['Plocha', 'PLOCHA', 'plocha', 'Vymera v m2', 'Vymera_v_m2']);
-                if (area) {
-                    var areaNum = parseFloat(area);
-                    if (areaNum > 1000) areaNum = areaNum / 10000; // m2 to ha
-                    forestHtml += '<div class="area">' + areaNum.toFixed(2) + ' ha</div>';
-                }
-            }
-            if (hasForest) {
-                html += '<div class="section"><div class="section-label">Forest</div>' + forestHtml;
-                html += '<div class="source">Source: <a href="https://web.nlcsk.org" target="_blank">NLC SR</a></div>';
-                html += '</div>';
-            }
+    // Restore the base map, overlays and opacities from the last visit
+    const prefs = store.get('layers', null) || {};
+    (prefs.base === 'sat' ? satellite : osm).addTo(map);
+    layers.forEach(l => {
+        const op = prefs.opacity && prefs.opacity[l.id];
+        if (isFinite(op) && op >= 0 && op <= 1) l.layer.setOpacity(op);
+        if (prefs.on ? prefs.on.indexOf(l.id) !== -1 : l.on) l.layer.addTo(map);
+    });
 
-            if (data.geo && data.geo._error) {
-                html += '<div class="section"><div class="section-label">Geology</div>';
-                html += '<div class="unavailable">SG\u00daD\u0160 service unavailable</div></div>';
-                hasGeo = true;
-            } else if (data.geo && data.geo.results && data.geo.results.length > 0) {
-                var geoHtml = '';
-                var seen = {};
-                data.geo.results.forEach(function(r) {
-                    var a = r.attributes;
-                    var popis = a['Popis'] || a['popis'] || a['POPIS'] || '';
-                    if (!popis || popis === '-') return;
-                    if (seen[popis]) return;
-                    seen[popis] = true;
-                    var utvar = a['\u00datvar'] || a['Utvar'] || a['utv'] || '';
-                    var vek1 = a['Vek1'] || a['vek1'] || '';
-                    var suvrstvie = a['S\u00favrstvie'] || a['Suvrstvie'] || a['ksuvrstvie'] || '';
-                    geoHtml += '<div class="geo-name">' + popis + '</div>';
-                    var details = [];
-                    if (utvar && utvar !== '-') details.push(utvar);
-                    if (vek1 && vek1 !== '-') details.push(vek1);
-                    if (suvrstvie && suvrstvie !== '-') details.push(suvrstvie);
-                    if (details.length > 0) geoHtml += '<div class="geo-age">' + details.join(' \u00b7 ') + '</div>';
-                    hasGeo = true;
-                });
-                if (hasGeo) {
-                    html += '<div class="section"><div class="section-label">Geology</div>' + geoHtml;
-                    html += '<div class="source">Source: <a href="https://www.geology.sk" target="_blank">SG\u00daD\u0160</a></div>';
-                    html += '</div>';
-                }
-            }
-
-            if (!hasEunis && !hasForest && !hasGeo && !forestErr) {
-                html += '<p class="error">No data at this location.</p>';
-            }
-            html += '<div class="source" style="margin-top:8px;border-top:1px solid #eee;padding-top:6px;">'
-                + latlng.lat.toFixed(7) + 'N, ' + latlng.lng.toFixed(7) + 'E</div>';
-            html += '</div>';
-            return html;
-        }
-
-        map.on('click', function(e) {
-            var popup = L.popup({ maxWidth: 300, maxHeight: 400 })
-                .setLatLng(e.latlng)
-                .setContent('<div class="fi"><p class="loading">Loading...</p></div>')
-                .openOn(map);
-
-            var data = {}, done = 0, total = identifySources.length;
-
-            identifySources.forEach(function(src) {
-                var ck = cacheKey(src.key, e.latlng);
-                if (identifyCache[ck]) {
-                    data[src.key] = identifyCache[ck];
-                    if (++done === total) popup.setContent(buildPopup(data, e.latlng));
-                    return;
-                }
-                querySource(src, e.latlng)
-                    .then(function(j) {
-                        data[src.key] = j;
-                        identifyCache[ck] = j;
-                    })
-                    .catch(function() { data[src.key] = { _error: true }; })
-                    .finally(function() {
-                        if (++done === total) popup.setContent(buildPopup(data, e.latlng));
-                    });
-            });
+    function savePrefs() {
+        const opacity = {};
+        layers.forEach(l => { opacity[l.id] = l.layer.options.opacity; });
+        store.set('layers', {
+            base: map.hasLayer(satellite) ? 'sat' : 'osm',
+            on: layers.filter(l => map.hasLayer(l.layer)).map(l => l.id),
+            opacity: opacity
         });
+    }
 
-        // Offline panel
-        var offlineBtn = document.getElementById('offline-btn');
-        var offlinePanel = document.getElementById('offline-panel');
-        var panelOpen = false;
-        var SK = { south: 47.73, north: 49.61, west: 16.83, east: 22.57 };
+    const overlays = {};
+    layers.forEach(l => { overlays[l.name] = l.layer; });
+    const layerControl = L.control.layers({ 'OpenStreetMap': osm, 'Satellite': satellite }, overlays, { collapsed: true }).addTo(map);
+    (function () {
+        const box = layerControl.getContainer().querySelector('.leaflet-control-layers-overlays');
+        if (!box) return;
+        const note = document.createElement('div');
+        note.className = 'layers-note';
+        note.textContent = 'Tap info is always available';
+        box.parentNode.appendChild(note);
+    })();
 
-        // Request persistent storage so browser won't evict cached data
-        var storagePersisted = false;
-        if (navigator.storage && navigator.storage.persist) {
-            navigator.storage.persist().then(function(granted) { storagePersisted = granted; });
+    L.control.scale({ imperial: false }).addTo(map);
+
+    let viewTimer;
+    map.on('moveend', () => {
+        clearTimeout(viewTimer);
+        viewTimer = setTimeout(() => {
+            const c = map.getCenter();
+            store.set('view', { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), z: map.getZoom() });
+        }, 400);
+    });
+    map.on('baselayerchange overlayadd overlayremove', savePrefs);
+
+    // The map is usable as soon as it exists; do not wait for tiles.
+    requestAnimationFrame(() => {
+        const splash = $('splash');
+        splash.classList.add('hidden');
+        setTimeout(() => splash.remove(), 350);
+    });
+
+    // ------------------------------------------------------------ buttons
+
+    const Buttons = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd: function () {
+            const bar = L.DomUtil.create('div', 'leaflet-bar hx-bar');
+            bar.innerHTML =
+                '<a href="#" id="locate-btn" role="button" title="Show my position" aria-label="Show my position">' +
+                '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5v1l7 2.5 2.5 7h1z"/></svg></a>' +
+                '<a href="#" id="help-btn" role="button" title="Help" aria-label="Help">?</a>';
+            L.DomEvent.disableClickPropagation(bar);
+            return bar;
         }
+    });
+    map.addControl(new Buttons());
 
-        function updateOfflineInfo() {
-            var info = document.getElementById('offline-info');
-            var warn = document.getElementById('offline-warn');
-            if (warn) warn.remove();
-            if (navigator.storage && navigator.storage.estimate) {
-                navigator.storage.estimate().then(function(est) {
-                    var usedMB = (est.usage / 1048576).toFixed(0);
-                    if (parseInt(usedMB) > 5) {
-                        info.textContent = usedMB + ' MB saved for offline use';
-                        offlineBtn.classList.add('ready');
-                        offlineBtn.textContent = 'Offline (' + usedMB + ' MB)';
-                        if (!storagePersisted) {
-                            var w = document.createElement('div');
-                            w.className = 'warn'; w.id = 'offline-warn';
-                            w.textContent = 'Your browser may delete saved data under storage pressure. Re-download if data disappears.';
-                            info.parentNode.insertBefore(w, info.nextSibling);
-                        }
-                    } else {
-                        info.textContent = 'No data saved yet';
-                        offlineBtn.classList.remove('ready');
-                        offlineBtn.textContent = 'Offline';
-                    }
-                });
+    const helpPanel = $('help-panel'), offlinePanel = $('offline-panel');
+    function showPanel(panel, show) { panel.style.display = show ? 'block' : 'none'; }
+    function isShown(panel) { return panel.style.display === 'block'; }
+    [helpPanel, offlinePanel, $('opacity-panel')].forEach(el => L.DomEvent.disableClickPropagation(el));
+
+    $('help-btn').addEventListener('click', e => {
+        e.preventDefault();
+        showPanel(offlinePanel, false);
+        showPanel(helpPanel, !isShown(helpPanel));
+    });
+    $('close-help').addEventListener('click', () => showPanel(helpPanel, false));
+
+    // ------------------------------------------------------------ opacity
+
+    const opacityToggle = $('opacity-toggle'), opacitySliders = $('opacity-sliders');
+    let opacityOpen = false;
+
+    function buildOpacitySliders() {
+        opacitySliders.innerHTML = '';
+        layers.forEach(l => {
+            if (!map.hasLayer(l.layer)) return;
+            const pct = Math.round(l.layer.options.opacity * 100);
+            const row = document.createElement('div');
+            row.className = 'opacity-row';
+            row.innerHTML = '<span class="lbl">' + esc(l.name) + '</span>' +
+                '<input type="range" min="0" max="100" value="' + pct + '" aria-label="' + esc(l.name) + ' opacity">' +
+                '<span class="pct">' + pct + '%</span>';
+            const label = row.querySelector('.pct');
+            row.querySelector('input').addEventListener('input', function () {
+                l.layer.setOpacity(this.value / 100);
+                label.textContent = this.value + '%';
+            });
+            row.querySelector('input').addEventListener('change', savePrefs);
+            opacitySliders.appendChild(row);
+        });
+        if (!opacitySliders.firstChild) opacitySliders.innerHTML = '<div class="opacity-row">No overlay is switched on</div>';
+    }
+
+    opacityToggle.addEventListener('click', () => {
+        opacityOpen = !opacityOpen;
+        opacitySliders.style.display = opacityOpen ? 'block' : 'none';
+        opacityToggle.querySelector('.arrow').classList.toggle('open', opacityOpen);
+        if (opacityOpen) buildOpacitySliders();
+    });
+    map.on('overlayadd overlayremove', () => { if (opacityOpen) buildOpacitySliders(); });
+
+    // ------------------------------------------------------------ position
+
+    const locateBtn = $('locate-btn');
+    let watching = false, following = false, askedByUser = false, lastFix = null;
+    let fixDot = null, fixRing = null;
+
+    function paintLocate() {
+        locateBtn.classList.toggle('watching', watching && !following);
+        locateBtn.classList.toggle('following', following);
+    }
+
+    function startWatch() {
+        if (watching) return;
+        watching = true;
+        map.locate({ watch: true, setView: false, enableHighAccuracy: true, maximumAge: 10000 });
+    }
+
+    function stopWatch() {
+        watching = following = false;
+        map.stopLocate();
+        paintLocate();
+    }
+
+    locateBtn.addEventListener('click', e => {
+        e.preventDefault();
+        askedByUser = true;
+        if (following) { stopWatch(); return; }
+        following = true;
+        if (watching && lastFix) map.setView(lastFix, Math.max(map.getZoom(), 15));
+        startWatch();
+        paintLocate();
+    });
+
+    map.on('locationfound', e => {
+        lastFix = e.latlng;
+        if (!fixDot) {
+            fixRing = L.circle(e.latlng, { radius: e.accuracy, color: '#2563eb', weight: 1, fillOpacity: 0.1, interactive: false }).addTo(map);
+            fixDot = L.circleMarker(e.latlng, { radius: 7, color: 'white', fillColor: '#2563eb', fillOpacity: 1, weight: 2, interactive: false }).addTo(map);
+        } else {
+            fixRing.setLatLng(e.latlng).setRadius(e.accuracy);
+            fixDot.setLatLng(e.latlng);
+        }
+        if (following) map.setView(e.latlng, Math.max(map.getZoom(), 15));
+    });
+
+    map.on('locationerror', e => {
+        if (askedByUser) toast(e.code === 1 ? 'Location access was denied for this app' : 'Could not get your position');
+        stopWatch();
+    });
+
+    // Dragging the map means "I want to look elsewhere": stop re-centring.
+    map.on('dragstart', () => { if (following) { following = false; paintLocate(); } });
+
+    // GPS drains the battery; pause it while the app is in the background.
+    let resumeWatch = false;
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            resumeWatch = watching;
+            if (watching) { const f = following; map.stopLocate(); watching = false; following = f; }
+        } else if (resumeWatch) {
+            startWatch();
+        }
+    });
+
+    // Show the position dot at launch only when permission was given before;
+    // never open a permission prompt the user did not ask for.
+    if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' }).then(p => {
+            if (p.state === 'granted') { startWatch(); paintLocate(); }
+        }).catch(() => {});
+    }
+
+    // ------------------------------------------------------------ identify
+
+    const EEA = 'https://bio.discomap.eea.europa.eu/arcgis/rest/services/';
+    const LIVE = {
+        eunis:   { url: EEA + 'Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/identify', layers: 'all:0' },
+        jprl:    { url: 'https://gis.nlcsk.org/arcgis/rest/services/MPRV/JPRL_ZBGIS/MapServer/identify' },
+        lestypy: { url: 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/identify' },
+        geo:     { url: 'https://ags.geology.sk/arcgis/rest/services/WebServices/GM50/MapServer/identify', layers: 'all:2' }
+    };
+    const EUNIS_MOSAICS = ['Forest', 'Grassland', 'Heathlands'].map(n => EEA + 'EUNIS/Mosaic_' + n + '/ImageServer/identify');
+
+    // The servers measure "tolerance" in screen pixels of the described map.
+    // Describe a tiny map around the point (1 px = about 1 m) so the answer
+    // is for the tapped spot whatever the zoom level.
+    function identifyUrl(src, ll) {
+        const d = 0.0005;
+        return src.url + '?' + [
+            'geometry=' + ll.lng + ',' + ll.lat,
+            'geometryType=esriGeometryPoint', 'sr=4326',
+            'layers=' + (src.layers || 'all'),
+            'tolerance=2',
+            'mapExtent=' + [ll.lng - d, ll.lat - d, ll.lng + d, ll.lat + d].join(','),
+            'imageDisplay=101,101,96',
+            'returnGeometry=false', 'f=json'
+        ].join('&');
+    }
+
+    function fetchJson(url) {
+        return fetchTimeout(url, {}, 9000)
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(j => { if (!j || j.error) throw new Error('service error'); return j; });
+    }
+
+    function clean(v) {
+        if (v === undefined || v === null) return null;
+        v = String(v).trim();
+        return v === '' || v === '-' || v === 'Null' || v === 'None' ? null : v;
+    }
+    // ArcGIS field names differ between services and over time: try variants.
+    function pick(attrs, names) {
+        for (const n of names) {
+            const v = clean(attrs[n]);
+            if (v !== null) return v;
+        }
+        return null;
+    }
+    function num(v) {
+        if (v === null) return null;
+        const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+        return isFinite(n) ? n : null;
+    }
+
+    // Each source is reduced to the same small objects whether the answer
+    // came from a pack or from the live service.
+    const SLOTS = {
+        stand: {
+            pack: 'jprl', live: LIVE.jprl,
+            fromPack: a => ({ kl: a.kl, ha: a.area === null ? null : a.area / 10000 }),
+            fromLive: a => {
+                const m2 = num(pick(a, ['Výmera v m2', 'Vymera v m2', 'Vymera_v_m2']));
+                let ha = m2 === null ? null : m2 / 10000;
+                if (ha === null) {
+                    const p = num(pick(a, ['Plocha', 'PLOCHA', 'plocha']));
+                    if (p !== null) ha = p > 1000 ? p / 10000 : p;
+                }
+                return { kl: pick(a, ['KL', 'Kategória lesa', 'Kategoria lesa', 'Kategoria_lesa', 'kl']), ha: ha };
+            },
+            valid: d => d.kl !== null || d.ha !== null
+        },
+        type: {
+            pack: 'lestypy', live: LIVE.lestypy,
+            fromPack: a => ({ lt: a.lt, hslt: a.hslt, lvs: a.lvs }),
+            fromLive: a => ({
+                lt: pick(a, ['Hlavny lesny typ', 'Hlavny_lesny_typ', 'HLAVNY_LESNY_TYP', 'Nazov lesneho typu 1',
+                    'Nazov_lesneho_typu_1', 'NAZOV_LESNEHO_TYPU_1', 'nazov_lesneho_typu_1', 'Nazov_lesneho_typu', 'hlLT', 'NLT1']),
+                hslt: pick(a, ['Nazov HSLT', 'Nazov_HSLT', 'NAZOV_HSLT', 'nazov_hslt', 'NHSLT']),
+                lvs: num(pick(a, ['Kod Lesneho vegetacneho stupna', 'Kod_Lesneho_vegetacneho_stupna']))
+            }),
+            valid: d => d.lt !== null || d.hslt !== null
+        },
+        geo: {
+            pack: 'geo', live: LIVE.geo,
+            fromPack: a => ({ popis: a.popis, utvar: a.utvar, vek: a.vek, suv: a.suv }),
+            fromLive: a => ({
+                popis: pick(a, ['Popis', 'popis', 'POPIS']),
+                utvar: pick(a, ['Útvar', 'Utvar', 'utv']),
+                vek: pick(a, ['Vek1', 'vek1']),
+                suv: pick(a, ['Súvrstvie', 'Suvrstvie', 'ksuvrstvie'])
+            }),
+            valid: d => d.popis !== null
+        }
+    };
+
+    function shape(def, convert, attrList, approx) {
+        const items = attrList.map(convert).filter(def.valid);
+        return items.length ? { state: 'ok', items: items, approx: approx || 0 } : { state: 'none' };
+    }
+
+    function queryEunis(ll) {
+        const geom = encodeURIComponent(JSON.stringify({ x: ll.lng, y: ll.lat, spatialReference: { wkid: 4326 } }));
+        const params = '?geometry=' + geom + '&geometryType=esriGeometryPoint&returnGeometry=false&returnCatalogItems=true&f=json';
+
+        const level2 = fetchJson(identifyUrl(LIVE.eunis, ll)).then(j => {
+            const r = j.results && j.results[0];
+            return r ? pick(r.attributes, ['Raster.Label', 'Label']) : null;
+        });
+        const level3 = Promise.all(EUNIS_MOSAICS.map(u => fetchJson(u + params).catch(() => null))).then(all => {
+            let best = null;
+            all.forEach(d => {
+                const values = d && d.properties && d.properties.Values;
+                const items = d && d.catalogItems && d.catalogItems.features;
+                if (!values || !items) return;
+                for (let i = 0; i < values.length && i < items.length; i++) {
+                    const score = parseFloat(values[i]), a = items[i].attributes || {};
+                    if (isNaN(score) || !a.Suit || !a.Name_) continue;
+                    if (!best || score > best.score) best = { score: score, code: String(a.Suit), name: String(a.Name_) };
+                }
+            });
+            return best;
+        });
+        return Promise.all([level2, level3.catch(() => null)]).then(r => ({ label: r[0], l3: r[1] }));
+    }
+
+    const ZONES = [null, 'oak', 'beech-oak', 'oak-beech', 'beech', 'fir-beech', 'spruce-beech-fir', 'spruce', 'dwarf pine'];
+
+    // The live answer wins when there is one; the pack answer is shown
+    // meanwhile and stays when the service cannot be reached.
+    function settled(slot) {
+        if (slot.live && slot.live.state !== 'err') return slot.live;
+        if (slot.pack && !(slot.pack.state === 'err' && slot.busy)) {
+            return slot.pack.state === 'err' && slot.live ? slot.live : slot.pack;
+        }
+        return null;
+    }
+
+    function section(label, body, busy) {
+        return '<div class="section"><div class="section-label">' + label +
+            (busy ? '<span class="busy" title="Checking with the server"></span>' : '') + '</div>' + body + '</div>';
+    }
+
+    function precisionNote(slots) {
+        // Only for answers that came from the simplified pack and are final.
+        const fromPack = slots.filter(s => !s.busy && settled(s) === s.pack && s.pack && s.pack.state === 'ok');
+        if (!fromPack.length) return '';
+        const far = Math.max.apply(null, fromPack.map(s => s.pack.approx));
+        return '<div class="note">' + (far
+            ? 'Nearest mapped area, about ' + far + ' m away. '
+            : '') + 'Simplified boundaries, may be off by up to 200 m.</div>';
+    }
+
+    function render(st) {
+        let html = '', any = false, pending = false;
+        const offlineMsg = '<div class="muted">Not saved for offline use. Open <b>Offline</b> to save it.</div>';
+
+        // Habitat
+        const e = st.eunis;
+        if (e.state === 'load') { pending = true; html += section('Habitat', '<div class="loading">Loading&hellip;</div>'); }
+        else if (e.state === 'offline') html += section('Habitat', '<div class="muted">Needs a connection</div>');
+        else if (e.state === 'err') html += section('Habitat', '<div class="muted">EEA service not reachable</div>');
+        else if (e.state === 'ok') {
+            any = true;
+            let body = '';
+            if (e.label) {
+                body += '<div class="eunis-label">' + esc(e.label) + '</div>';
+                // Level 3 only when it refines the same level 1 category
+                if (e.l3 && e.label.charAt(0) === e.l3.code.charAt(0)) {
+                    body += '<div class="eunis-l1">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
+                }
             } else {
-                info.textContent = '';
+                body += '<div class="eunis-label">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
             }
+            html += section('Habitat', body + '<div class="source">Source: <a href="https://www.eea.europa.eu" target="_blank" rel="noopener">EEA</a></div>');
         }
 
-        updateOfflineInfo();
-
-        offlineBtn.addEventListener('click', function() {
-            panelOpen = !panelOpen;
-            offlinePanel.style.display = panelOpen ? 'block' : 'none';
-            if (panelOpen) updateOfflineInfo();
-        });
-
-        function tileBounds(x, y, z) {
-            var n = Math.pow(2, z);
-            var lng1 = x / n * 360 - 180;
-            var lng2 = (x + 1) / n * 360 - 180;
-            var lat1 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 1) / n))) * 180 / Math.PI;
-            var lat2 = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-            return [lng1, lat1, lng2, lat2];
+        // Forest
+        const stand = settled(st.stand), type = settled(st.type);
+        const forestBusy = st.stand.busy || st.type.busy;
+        if ((stand && stand.state === 'ok') || (type && type.state === 'ok')) {
+            any = true;
+            let body = '';
+            if (type && type.state === 'ok') {
+                const t = type.items[0];
+                if (t.lt) body += '<div class="type-name">' + esc(t.lt) + '</div>';
+                if (t.hslt) body += '<div class="hslt-name">' + esc(t.hslt) + '</div>';
+                if (ZONES[t.lvs]) body += '<div class="zone">Vegetation zone ' + t.lvs + ' &middot; ' + ZONES[t.lvs] + '</div>';
+            }
+            if (stand && stand.state === 'ok') {
+                const s = stand.items[0], cat = CATEGORY[s.kl];
+                body += '<div>';
+                if (cat) body += '<span class="category-tag ' + cat.cls + '">' + cat.text + ' forest</span>';
+                if (s.ha !== null) body += '<span class="area">Stand ' + s.ha.toFixed(2) + ' ha</span>';
+                body += '</div>';
+            }
+            body += precisionNote([st.stand, st.type]);
+            body += '<div class="source">Source: <a href="https://web.nlcsk.org" target="_blank" rel="noopener">NLC SR</a></div>';
+            html += section('Forest', body, forestBusy);
+        } else if (!stand || !type) {
+            pending = true;
+            html += section('Forest', '<div class="loading">Loading&hellip;</div>');
+        } else if (stand.state === 'err' && type.state === 'err') {
+            html += section('Forest', isOnline() ? '<div class="muted">Forest data not reachable</div>' : offlineMsg);
         }
 
-        var EUNIS_WMS_URL = 'https://bio.discomap.eea.europa.eu/arcgis/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/WMSServer';
-
-        function eunisWmsTileUrl(x, y, z) {
-            var bb = tileBounds(x, y, z);
-            return EUNIS_WMS_URL + '?SERVICE=WMS&REQUEST=GetMap'
-                + '&LAYERS=0&STYLES=&FORMAT=image%2Fpng&TRANSPARENT=TRUE'
-                + '&VERSION=1.1.1&SRS=EPSG:4326'
-                + '&BBOX=' + bb.join(',')
-                + '&WIDTH=256&HEIGHT=256';
-        }
-
-        function getAllUrls() {
-            var sw = L.latLng(SK.south, SK.west);
-            var ne = L.latLng(SK.north, SK.east);
-            var sources = ['jprl', 'lestypy', 'geo'];
-
-            // Data tiles (z12)
-            var tMin = latLngToTile(sw, DATA_TILE_ZOOM);
-            var tMax = latLngToTile(ne, DATA_TILE_ZOOM);
-            var dataUrls = [];
-            for (var tx = tMin.x; tx <= tMax.x; tx++) {
-                for (var ty = tMax.y; ty <= tMin.y; ty++) {
-                    sources.forEach(function(s) {
-                        dataUrls.push('./data/' + s + '/' + DATA_TILE_ZOOM + '/' + tx + '/' + ty + '.json');
-                    });
-                }
-            }
-
-            // OSM base map tiles (z10–z14) + EUNIS WMS tiles (z10–z12)
-            var mapUrls = [];
-            for (var z = 10; z <= 14; z++) {
-                var min = latLngToTile(sw, z);
-                var max = latLngToTile(ne, z);
-                for (var x = min.x; x <= max.x; x++) {
-                    for (var y = max.y; y <= min.y; y++) {
-                        var sub = ['a','b','c'][(x + y) % 3];
-                        mapUrls.push('https://' + sub + '.tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png');
-                        // Cache EUNIS WMS tiles at z10-z12 for offline visual overlay
-                        if (z <= 12) mapUrls.push(eunisWmsTileUrl(x, y, z));
-                    }
-                }
-            }
-
-            return { data: dataUrls, map: mapUrls };
-        }
-
-        document.getElementById('save-all-sk').addEventListener('click', function() {
-            var urls = getAllUrls();
-            var progress = document.getElementById('offline-progress');
-            var bar = document.getElementById('offline-bar');
-            var status = document.getElementById('offline-status');
-            var actions = document.getElementById('offline-actions');
-            progress.style.display = 'block';
-            actions.style.display = 'none';
-            bar.style.width = '0%';
-
-            var total = urls.data.length + urls.map.length;
-            var loaded = 0, failed = 0, bytes = 0;
-            var startTime = Date.now();
-            function mb(b) { return (b / 1048576).toFixed(1); }
-
-            // Keep screen awake during download
-            var wakeLock = null;
-            if ('wakeLock' in navigator) {
-                navigator.wakeLock.request('screen').then(function(wl) { wakeLock = wl; }).catch(function() {});
-            }
-
-            function releaseWakeLock() {
-                if (wakeLock) { wakeLock.release(); wakeLock = null; }
-            }
-
-            function updateProgress(phase) {
-                var done = loaded + failed;
-                var pct = Math.round(done / total * 100);
-                bar.style.width = pct + '%';
-                var elapsed = (Date.now() - startTime) / 1000;
-                var rate = done / elapsed;
-                var eta = rate > 0 ? Math.round((total - done) / rate) : 0;
-                var etaText = eta > 60 ? Math.round(eta / 60) + ' min left' : eta + 's left';
-                status.textContent = phase + ' ' + pct + '% — ' + mb(bytes) + ' MB' + (pct < 100 ? ' — ' + etaText : '');
-            }
-
-            function downloadDone() {
-                releaseWakeLock();
-                status.textContent = 'Done! ' + mb(bytes) + ' MB saved';
-                bar.style.width = '100%';
-                setTimeout(function() {
-                    progress.style.display = 'none';
-                    actions.style.display = 'flex';
-                    updateOfflineInfo();
-                }, 3000);
-            }
-
-            // Phase 1: map tiles (12 parallel)
-            caches.open('habitat-tiles-v3').then(function(tileCache) {
-                var mq = urls.map.slice();
-                function nextMap() {
-                    if (mq.length === 0) return downloadData();
-                    var chunk = mq.splice(0, 12);
-                    return Promise.all(chunk.map(function(u) {
-                        return tileCache.match(u).then(function(cached) {
-                            if (cached) { loaded++; return; }
-                            return fetch(u).then(function(r) {
-                                if (r.ok) {
-                                    var clone = r.clone();
-                                    clone.arrayBuffer().then(function(buf) { bytes += buf.byteLength; });
-                                    return tileCache.put(u, r).then(function() { loaded++; });
-                                }
-                                failed++;
-                            }).catch(function() { failed++; });
-                        });
-                    })).then(function() { updateProgress('Map tiles'); return nextMap(); });
-                }
-                return nextMap();
+        // Geology
+        const geo = settled(st.geo);
+        if (geo && geo.state === 'ok') {
+            any = true;
+            let body = '';
+            const seen = {};
+            geo.items.forEach(g => {
+                if (seen[g.popis]) return;
+                seen[g.popis] = true;
+                body += '<div class="geo-name">' + esc(g.popis) + '</div>';
+                const details = [g.utvar, g.vek, g.suv].filter(Boolean);
+                if (details.length) body += '<div class="geo-age">' + esc(details.join(' · ')) + '</div>';
             });
-
-            // Phase 2: data tiles (12 parallel)
-            function downloadData() {
-                return caches.open('habitat-data-v3').then(function(cache) {
-                    var dq = urls.data.slice();
-                    function nextData() {
-                        if (dq.length === 0) return downloadDone();
-                        var chunk = dq.splice(0, 12);
-                        return Promise.all(chunk.map(function(u) {
-                            return cache.match(u).then(function(cached) {
-                                if (cached) { loaded++; return; }
-                                return fetch(u).then(function(r) {
-                                    var clone = r.clone();
-                                    if (r.ok) {
-                                        clone.arrayBuffer().then(function(buf) { bytes += buf.byteLength; });
-                                        cache.put(u, r); loaded++;
-                                    } else {
-                                        cache.put(u, new Response('{"type":"FeatureCollection","features":[]}',
-                                            { headers: { 'Content-Type': 'application/json' } }));
-                                        loaded++;
-                                    }
-                                }).catch(function() { failed++; });
-                            });
-                        })).then(function() { updateProgress('Data'); return nextData(); });
-                    }
-                    return nextData();
-                });
-            }
-        });
-
-        document.getElementById('clear-cache').addEventListener('click', function() {
-            if (!confirm('Delete all saved offline data?')) return;
-            Promise.all([
-                caches.delete('habitat-tiles-v3'),
-                caches.delete('habitat-data-v3')
-            ]).then(function() {
-                updateOfflineInfo();
-            });
-        });
-
-        function latLngToTile(latlng, zoom) {
-            var lat = latlng.lat * Math.PI / 180;
-            var n = Math.pow(2, zoom);
-            return {
-                x: Math.floor((latlng.lng + 180) / 360 * n),
-                y: Math.floor((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n)
-            };
+            body += precisionNote([st.geo]);
+            body += '<div class="source">Source: <a href="https://www.geology.sk" target="_blank" rel="noopener">SGÚDŠ</a></div>';
+            html += section('Geology', body, st.geo.busy);
+        } else if (!geo) {
+            pending = true;
+            html += section('Geology', '<div class="loading">Loading&hellip;</div>');
+        } else if (geo.state === 'err') {
+            html += section('Geology', isOnline() ? '<div class="muted">Geology data not reachable</div>' : offlineMsg);
         }
+
+        if (!any && !pending && html === '') {
+            const outside = [st.stand, st.type, st.geo].every(s => s.pack && s.pack.state === 'outside');
+            html = '<p class="muted">' + (outside ? 'Outside the mapped area (Slovakia).' : 'No data at this location.') + '</p>';
+        }
+
+        const coords = st.ll.lat.toFixed(7) + 'N, ' + st.ll.lng.toFixed(7) + 'E';
+        return '<div class="fi">' + html +
+            '<button class="coords" data-coords="' + coords + '" title="Copy coordinates">' + coords + '</button></div>';
+    }
+
+    let tapCount = 0;
+
+    function identify(ll) {
+        const tap = ++tapCount;
+        const online = isOnline();
+        const st = {
+            ll: ll,
+            eunis: { state: online ? 'load' : 'offline' },
+            stand: { busy: online }, type: { busy: online }, geo: { busy: online }
+        };
+        const popup = L.popup({ maxWidth: 300, maxHeight: Math.max(220, Math.min(420, window.innerHeight - 160)), autoPanPaddingTopLeft: [50, 10] })
+            .setLatLng(ll).setContent(render(st)).openOn(map);
+        const paint = () => { if (tap === tapCount && popup.isOpen()) popup.setContent(render(st)); };
+
+        Object.keys(SLOTS).forEach(key => {
+            const def = SLOTS[key], slot = st[key];
+            lookup(def.pack, ll)
+                .then(r => { slot.pack = r.state === 'ok' ? Object.assign(shape(def, def.fromPack, r.items, r.approx), { approx: r.approx }) : r; })
+                .catch(() => { slot.pack = { state: 'err' }; })
+                .then(paint);
+            if (!online) return;
+            fetchJson(identifyUrl(def.live, ll))
+                .then(j => { slot.live = shape(def, def.fromLive, (j.results || []).map(r => r.attributes || {})); })
+                .catch(() => { slot.live = { state: 'err' }; })
+                .then(() => { slot.busy = false; paint(); });
+        });
+
+        if (online) {
+            queryEunis(ll)
+                .then(r => { st.eunis = r.label || r.l3 ? { state: 'ok', label: r.label, l3: r.l3 } : { state: 'none' }; })
+                .catch(() => { st.eunis = { state: 'err' }; })
+                .then(paint);
+        }
+    }
+
+    map.on('click', e => {
+        showPanel(helpPanel, false);
+        showPanel(offlinePanel, false);
+        const hint = $('hint');
+        if (hint) { store.set('tapped', 1); hint.remove(); }
+        identify(e.latlng);
+    });
+    // A double tap zooms; do not leave the first tap's popup behind.
+    map.on('dblclick', () => { tapCount++; map.closePopup(); });
+
+    map.on('popupopen', e => {
+        e.popup.getElement().addEventListener('click', ev => {
+            const btn = ev.target.closest && ev.target.closest('.coords');
+            if (!btn || !navigator.clipboard) return;
+            navigator.clipboard.writeText(btn.getAttribute('data-coords')).then(() => toast('Coordinates copied'), () => {});
+        });
+    });
+
+    if (store.get('tapped', 0)) $('hint').remove();
+    else setTimeout(() => { const h = $('hint'); if (h) h.classList.add('hidden'); }, 8000);
+
+    // Fetch the pack directories while idle so the first tap is quick.
+    setTimeout(() => {
+        const c = navigator.connection;
+        if (c && c.saveData) return;
+        Object.keys(SLOTS).forEach(k => openPack(SLOTS[k].pack).catch(() => {}));
+    }, 1500);
+
+    // ------------------------------------------------------------ offline
+
+    const offlineBtn = $('offline-btn');
+    let saving = false;
+
+    function paintOfflineBtn() {
+        const saved = store.get('saved', null);
+        offlineBtn.classList.toggle('ready', !!saved);
+        offlineBtn.textContent = saved ? 'Offline ✓' : 'Offline';
+    }
+    paintOfflineBtn();
+
+    async function refreshOffline() {
+        if (saving) return;
+        const info = $('offline-info'), saveBtn = $('save-data');
+        const [saved, manifest, legacy] = await Promise.all([
+            getSaved(),
+            getManifest().catch(() => null),
+            hasCaches ? caches.has(LEGACY_CACHE).catch(() => false) : false
+        ]);
+        const flag = store.get('saved', null);
+        const size = m => mb(m.packs.reduce((sum, p) => sum + p.bytes, 0));
+        let html = '';
+        saveBtn.style.display = 'none';
+
+        if (saved) {
+            html += '<p><b>Forest &amp; geology data is saved</b> (' + size(saved.manifest) + ' MB). Tapping the map works without a connection.</p>';
+            if (manifest && manifest.version !== saved.manifest.version) {
+                html += '<div class="warn">Newer data is available.</div>';
+                saveBtn.textContent = 'Update saved data (' + size(manifest) + ' MB)';
+                saveBtn.style.display = '';
+            }
+            if (!flag) store.set('saved', { version: saved.manifest.version, at: Date.now() });
+        } else {
+            if (flag) {
+                html += '<div class="warn">The saved data is gone. The system removes it when the device is low on space or the app is deleted from the home screen. Save it again.</div>';
+                store.set('saved', null);
+            }
+            html += '<p>Save the forest &amp; geology data for all of Slovakia to use tap info without a connection.</p>';
+            if (hasCaches && manifest) {
+                saveBtn.textContent = 'Save data for offline (' + size(manifest) + ' MB)';
+                saveBtn.style.display = '';
+            } else if (!hasCaches) {
+                html += '<div class="warn">This browser cannot store data for offline use.</div>';
+            } else {
+                html += '<div class="warn">Connect to the internet to save the data.</div>';
+            }
+        }
+        html += '<p class="small">Map tiles you have looked at are kept automatically and shown again offline.</p>';
+        html += '<p class="small" id="offline-usage"></p>';
+        info.innerHTML = html;
+        $('clear-legacy').style.display = legacy ? '' : 'none';
+        paintOfflineBtn();
+
+        // Asked only here, on demand: on iOS it walks everything stored.
+        if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(est => {
+                const el = $('offline-usage');
+                if (el && est && est.usage > 1048576) el.textContent = 'Storage used on this device: ' + mb(est.usage) + ' MB';
+            }).catch(() => {});
+        }
+    }
+
+    offlineBtn.addEventListener('click', () => {
+        const show = !isShown(offlinePanel);
+        showPanel(helpPanel, false);
+        showPanel(offlinePanel, show);
+        if (show) refreshOffline();
+    });
+
+    async function savePacks(progress) {
+        manifestP = null;
+        const manifest = await getManifest();
+        const total = manifest.packs.reduce((sum, p) => sum + p.bytes, 0);
+        const cache = await caches.open(PACK_CACHE);
+        let done = 0;
+
+        for (const entry of manifest.packs) {
+            const key = packUrl(entry);
+            if (await cache.match(key)) {      // this exact file is already here
+                done += entry.bytes;
+                progress(done, total);
+                continue;
+            }
+            const res = await fetch(key, { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const parts = [];
+            let got = 0;
+            if (res.body && res.body.getReader) {
+                const reader = res.body.getReader();
+                for (;;) {
+                    const chunk = await reader.read();
+                    if (chunk.done) break;
+                    parts.push(chunk.value);
+                    got += chunk.value.length;
+                    progress(done + got, total);
+                }
+            } else {
+                const blob = await res.blob();
+                parts.push(blob);
+                got = blob.size;
+            }
+            if (got !== entry.bytes) throw new Error('The data on the server is being updated');
+            await cache.put(key, new Response(new Blob(parts, { type: 'application/octet-stream' }), {
+                headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(got) }
+            }));
+            done += got;
+            progress(done, total);
+        }
+
+        // Switch over only once every file is stored, then drop older files.
+        await cache.put(SAVED_KEY, new Response(JSON.stringify(manifest), { headers: { 'Content-Type': 'application/json' } }));
+        const keep = manifest.packs.map(p => new URL(packUrl(p), location.href).href);
+        keep.push(new URL(SAVED_KEY, location.href).href);
+        for (const req of await cache.keys()) {
+            if (keep.indexOf(req.url) === -1) await cache.delete(req);
+        }
+        store.set('saved', { version: manifest.version, at: Date.now() });
+        savedP = null;
+        Object.keys(packP).forEach(k => delete packP[k]);
+    }
+
+    $('save-data').addEventListener('click', async () => {
+        if (saving) return;
+        saving = true;
+        const progress = $('offline-progress'), bar = $('offline-bar'), status = $('offline-status'), actions = $('offline-actions');
+        progress.style.display = 'block';
+        actions.style.display = 'none';
+        bar.style.width = '0%';
+        status.textContent = 'Starting…';
+
+        // Ask the browser not to evict this origin's storage under pressure.
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        let wakeLock = null;
+        if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w => { wakeLock = w; }).catch(() => {});
+
+        let failed = null;
+        try {
+            await savePacks((done, total) => {
+                bar.style.width = Math.round(done / total * 100) + '%';
+                status.textContent = mb(done) + ' of ' + mb(total) + ' MB';
+            });
+            status.textContent = 'Saved';
+        } catch (e) {
+            failed = e;
+            status.textContent = isOnline() ? 'Could not save: ' + (e && e.message || 'download failed') + '. Try again.' : 'No connection. Try again when online.';
+        }
+        if (wakeLock) wakeLock.release().catch(() => {});
+        setTimeout(() => {
+            saving = false;
+            progress.style.display = 'none';
+            actions.style.display = 'flex';
+            refreshOffline();
+        }, failed ? 4000 : 1200);
+    });
+
+    $('clear-cache').addEventListener('click', async () => {
+        if (!hasCaches || !confirm('Delete the saved forest & geology data and all kept map tiles?')) return;
+        const names = await caches.keys();
+        await Promise.all(names.filter(n => n === PACK_CACHE || n.indexOf('hxsk-tiles-') === 0).map(n => caches.delete(n)));
+        store.set('saved', null);
+        savedP = null;
+        Object.keys(packP).forEach(k => delete packP[k]);
+        refreshOffline();
+        toast('Saved data cleared');
+    });
+
+    $('clear-legacy').addEventListener('click', async () => {
+        if (!confirm('Delete the map tiles downloaded by the old version of this app? This frees a lot of space, but that map will no longer be available offline.')) return;
+        $('clear-legacy').textContent = 'Removing…';
+        await caches.delete(LEGACY_CACHE).catch(() => {});
+        $('clear-legacy').textContent = 'Remove map download from the old version';
+        refreshOffline();
+    });
     </script>
 </body>
 </html>

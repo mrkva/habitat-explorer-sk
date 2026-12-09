@@ -1,0 +1,27 @@
+{
+ "version": "1419222ae4aa",
+ "built": "2026-12-09",
+ "packs": [
+  {
+   "id": "jprl",
+   "file": "jprl.pack",
+   "bytes": 11233859,
+   "head": 8937,
+   "hash": "8a686315d8a23139"
+  },
+  {
+   "id": "lestypy",
+   "file": "lestypy.pack",
+   "bytes": 5937522,
+   "head": 34588,
+   "hash": "2ead2697e0fb1517"
+  },
+  {
+   "id": "geo",
+   "file": "geo.pack",
+   "bytes": 6221658,
+   "head": 133254,
+   "hash": "eb70992b803c617a"
+  }
+ ]
+}
