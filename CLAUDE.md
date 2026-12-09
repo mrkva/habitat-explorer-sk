@@ -61,10 +61,19 @@ Every tap asks all sources, whatever layers are shown. The popup renders progres
 | —     | —         | EEA `EcosystemTypeMap` (L2) + `EUNIS/Mosaic_*` ImageServers (L3) | EUNIS habitat, online only |
 
 - The **pack answer is shown immediately**. For forest type, when online, the **live answer replaces it** (an empty live answer counts: "nothing here"); if the live service fails, the pack answer stays with a "simplified boundaries" note. For stands the pack is authoritative (it is accurate to ~8 m and the only source of age/species); the live service is asked only when the pack cannot be read (`liveIsFallback`). The live service returns category as a label ("lesy hospodárske"), not a code.
-- **Age:** `VEK` in the source is the storey's age in the plan's first year (`RZP`, 2016–2025). The app shows `VEK + (current year − RZP)` and says which plan year it comes from. Main storey = storey 0, else the largest of 1–4; storey 9 = scattered older trees. Species codes follow decree 297/2011 (`SPECIES` map in index.html; unknown codes are shown raw).
+- **Age:** `VEK` in the source is the storey's age in the plan's first year (`RZP`, 2016–2025). The app shows `VEK + (current year − RZP)` and says which plan year it comes from. Main storey = storey 0, else the largest of 1–4; storey 9 = scattered older trees. Species abbreviations follow NLC's list for stand descriptions (https://gis.nlcsk.org/IBULH/Zoznam%20drevin.pdf; `SPECIES` map in index.html with Slovak and English names; `TS` is not in that list, unknown codes are shown raw).
 - Live identify uses a synthetic 0.001° extent / 101 px display so tolerance is ~2 m at every zoom.
 - `lestypy` and `geo` polygons were simplified at 0.002° (~200 m) by `generate_tiles.py`; taps that fall in a sliver between polygons snap to the nearest polygon within the pack's `snap` distance (geology says so).
 - All strings from data or services go through `esc()` before entering HTML.
+
+### Languages
+
+Slovak and English, switched in place (button on the map, or in the help panel) and remembered in `localStorage hx.lang`. First launch: the first Slovak, Czech (→ Slovak) or English entry in `navigator.languages`, else English.
+
+- Interface text: the `T` table (`T.en`, `T.sk`, same keys; values are strings or functions) read through `t(key, ...args)`. Static elements carry `data-t` (text) or `data-t-title` (title + aria-label); `applyLang()` fills them, rebuilds the layer menu, the open popup and the open panels. **Every new user-facing string goes into both `T.en` and `T.sk`**; never write display text inline.
+- Numbers shown to the user go through `dec()` (decimal comma in Slovak). Coordinates keep the decimal point, they are meant to be copied.
+- Names that come with the data: species (`SPECIES`), land kinds (`KIND_EN`), geological unit and age (`GEO_UNIT_EN`, `GEO_WORD_EN`, word-for-word), EUNIS level 2 classes (`EUNIS_SK`, by class code).
+- Not translated, shown as published: forest type and HSLT names, geological descriptions and formation names (Slovak only, ~2,500 distinct strings), EUNIS level 3 names (English only). The help text says so.
 
 ### Data packs (`HXP1`)
 

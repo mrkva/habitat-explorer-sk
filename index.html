@@ -36,6 +36,7 @@
         .hx-bar a svg { width: 18px; height: 18px; }
         .hx-bar a.watching { color: #2563eb; }
         .hx-bar a.following { color: white; background: #2563eb; }
+        .hx-bar a.lang { font-size: 12px; }
 
         #opacity-panel {
             position: absolute; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); z-index: 1000;
@@ -167,6 +168,12 @@
         #help-panel h3 { font-size: 15px; margin: 0 0 10px; color: #1a5c1a; }
         #help-panel h4 { font-size: 13px; margin: 12px 0 4px; color: #555; }
         #help-panel p { margin: 0 0 6px; color: #555; }
+        #help-panel .lang-row { display: flex; gap: 6px; margin: 0 0 4px; }
+        #help-panel .lang-row button {
+            flex: 1; padding: 7px 6px; border: 1px solid #cbd5c8; border-radius: 6px; background: white;
+            color: #555; font: inherit; font-size: 13px; cursor: pointer;
+        }
+        #help-panel .lang-row button.on { background: #1a5c1a; border-color: #1a5c1a; color: white; font-weight: 600; }
         #help-panel .close-help {
             position: absolute; top: 4px; right: 6px; width: 36px; height: 36px;
             background: none; border: none; font-size: 20px; color: #999; cursor: pointer;
@@ -178,30 +185,19 @@
         <h1>Habitat Explorer SK</h1>
         <div class="spinner"></div>
     </div>
-    <button id="update">New version ready &mdash; tap to reload</button>
+    <button id="update" data-t="update">New version ready &mdash; tap to reload</button>
     <div id="map"></div>
-    <div id="hint">Tap anywhere to identify habitat, forest &amp; geology</div>
-    <div id="net">No connection &mdash; using saved data</div>
+    <div id="hint" data-t="hint">Tap anywhere to identify habitat, forest &amp; geology</div>
+    <div id="net" data-t="net">No connection &mdash; using saved data</div>
     <div id="toast" role="status"></div>
     <div id="help-panel">
-        <button class="close-help" id="close-help" aria-label="Close">&times;</button>
+        <button class="close-help" id="close-help" data-t-title="close" aria-label="Close">&times;</button>
         <h3>Habitat Explorer SK</h3>
-        <h4>How to use</h4>
-        <p>Tap anywhere on the map to see the habitat, forest type and geology at that point. Tap the coordinates in the result to copy them.</p>
-        <p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>
-        <p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>
-        <h4>Without a connection</h4>
-        <p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 50 MB). After that, tapping the map works anywhere in the country with no signal.</p>
-        <p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m; with a connection the app checks the exact forest type with the forestry server.</p>
-        <h4>Forest age</h4>
-        <p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016&ndash;2025); the app adds the years since. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>
-        <p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>
-        <p>EUNIS habitat needs a connection.</p>
-        <h4>Data sources</h4>
-        <p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>
-        <p><strong>Forest:</strong> NLC SR &mdash; stands with age and species (open data 2025, CC BY 4.0), forest types, tree species map</p>
-        <p><strong>Geology:</strong> SG&Uacute;D&Scaron; &mdash; Geological map 1:50 000</p>
-        <p><strong>Base map:</strong> &copy; OpenStreetMap contributors; satellite &copy; Esri</p>
+        <div class="lang-row" id="lang-row">
+            <button data-lang="sk" lang="sk">Slovensky</button>
+            <button data-lang="en" lang="en">English</button>
+        </div>
+        <div id="help-body"></div>
     </div>
     <button id="offline-btn">Offline</button>
     <div id="offline-panel">
@@ -209,8 +205,8 @@
         <div class="info" id="offline-info"></div>
         <div class="actions" id="offline-actions">
             <button class="primary" id="save-data" style="display:none"></button>
-            <button class="danger" id="clear-legacy" style="display:none">Remove map download from the old version</button>
-            <button class="danger" id="clear-cache">Clear saved data and map tiles</button>
+            <button class="danger" id="clear-legacy" style="display:none" data-t="clearLegacy">Remove map download from the old version</button>
+            <button class="danger" id="clear-cache" data-t="clearCache">Clear saved data and map tiles</button>
         </div>
         <div id="offline-progress" style="display:none;">
             <div class="bar-bg"><div class="bar-fill" id="offline-bar"></div></div>
@@ -218,7 +214,7 @@
         </div>
     </div>
     <div id="opacity-panel">
-        <div id="opacity-toggle"><span class="arrow">&#9654;</span> Layer opacity</div>
+        <div id="opacity-toggle"><span class="arrow">&#9654;</span> <span data-t="opacity">Layer opacity</span></div>
         <div id="opacity-sliders"></div>
     </div>
 
@@ -247,7 +243,7 @@
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function mb(bytes) { return (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0); }
+    function mb(bytes) { return dec(bytes / 1048576, bytes < 10485760 ? 1 : 0); }
 
     let toastTimer;
     function toast(text) {
@@ -265,6 +261,227 @@
         const timer = setTimeout(() => ctl.abort(), ms);
         return fetch(url, Object.assign({ signal: ctl.signal }, options || {}))
             .finally(() => clearTimeout(timer));
+    }
+
+    // ------------------------------------------------------------ language
+    //
+    // Slovak and English. Interface text lives in T; names that come with the
+    // data (species, land kinds, geological ages, habitat classes) are
+    // translated by the small tables next to where they are shown. Forest type
+    // names and geological descriptions exist only in Slovak and EUNIS level 3
+    // names only in English: those are shown as the source publishes them.
+
+    const T = {
+        en: {
+            update: 'New version ready — tap to reload',
+            hint: 'Tap anywhere to identify habitat, forest & geology',
+            net: 'No connection — using saved data',
+            close: 'Close',
+            otherLang: 'Slovensky',
+            zoomIn: 'Zoom in', zoomOut: 'Zoom out', layers: 'Layers',
+            locate: 'Show my position',
+            helpBtn: 'Help',
+            opacity: 'Layer opacity',
+            opacityOf: name => name + ' opacity',
+            noOverlay: 'No overlay is switched on',
+            layer_eunis: 'EUNIS habitats', layer_drev: 'Tree species', layer_geo: 'Geological map 1:50k',
+            satellite: 'Satellite',
+            layersNote: 'Tap info is always available',
+            locDenied: 'Location access was denied for this app',
+            locFail: 'Could not get your position',
+
+            habitat: 'Habitat', forest: 'Forest', geology: 'Geology',
+            loading: 'Loading…',
+            checking: 'Checking with the server',
+            needsConn: 'Needs a connection',
+            eeaDown: 'EEA service not reachable',
+            source: 'Source',
+            zone: (n, name) => 'Vegetation zone ' + n + ' · ' + name,
+            zones: [null, 'oak', 'beech-oak', 'oak-beech', 'beech', 'fir-beech', 'spruce-beech-fir', 'spruce', 'dwarf pine'],
+            cat_H: 'Commercial forest', cat_O: 'Protective forest', cat_U: 'Special purpose forest',
+            stand: 'Stand',
+            noTrees: year => 'No trees recorded' + (year ? ' in ' + year : ''),
+            ageUnknown: 'Age unknown',
+            age: n => 'About ' + n + (n === 1 ? ' year old' : ' years old'),
+            tall: h => 'about ' + h + ' m tall',
+            storeyAge: n => ', about ' + n + ' y',
+            scattered: 'Scattered older trees', older: 'Older storey', younger: 'Younger storey',
+            asof: (year, now) => 'From the ' + year + ' forest plan, age carried forward to ' + now +
+                '. Areas logged or damaged since then are younger.',
+            precision: 'Forest type boundaries are simplified, may be off by up to 200 m.',
+            notSaved: 'Not saved for offline use. Open <b>Offline</b> to save it.',
+            forestErr: 'Forest data not reachable',
+            geoErr: 'Geology data not reachable',
+            nearest: m => 'Nearest mapped area, about ' + m + ' m away.',
+            geoBounds: 'boundaries ±200 m',
+            outside: 'Outside the mapped area (Slovakia).',
+            noData: 'No data at this location.',
+            copy: 'Copy coordinates',
+            copied: 'Coordinates copied',
+
+            savedMsg: size => '<b>Forest &amp; geology data is saved</b> (' + size + ' MB). Tapping the map works without a connection.',
+            newer: 'Newer data is available.',
+            updateBtn: size => 'Update saved data (' + size + ' MB)',
+            gone: 'The saved data is gone. The system removes it when the device is low on space or the app is deleted from the home screen. Save it again.',
+            savePrompt: 'Save the forest &amp; geology data for all of Slovakia to use tap info without a connection.',
+            saveBtn: size => 'Save data for offline (' + size + ' MB)',
+            noCaches: 'This browser cannot store data for offline use.',
+            connect: 'Connect to the internet to save the data.',
+            tilesNote: 'Map tiles you have looked at are kept automatically and shown again offline.',
+            usage: size => 'Storage used on this device: ' + size + ' MB',
+            clearLegacy: 'Remove map download from the old version',
+            clearCache: 'Clear saved data and map tiles',
+            starting: 'Starting…',
+            progress: (done, total) => done + ' of ' + total + ' MB',
+            saved: 'Saved',
+            saveFail: why => 'Could not save: ' + why + '. Try again.',
+            downloadFailed: 'download failed',
+            serverBusy: 'the data on the server is being updated',
+            noConn: 'No connection. Try again when online.',
+            confirmClear: 'Delete the saved forest & geology data and all kept map tiles?',
+            cleared: 'Saved data cleared',
+            confirmLegacy: 'Delete the map tiles downloaded by the old version of this app? This frees a lot of space, but that map will no longer be available offline.',
+            removing: 'Removing…',
+
+            help:
+                '<h4>How to use</h4>' +
+                '<p>Tap anywhere on the map to see the habitat, forest type and geology at that point. Tap the coordinates in the result to copy them.</p>' +
+                '<p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>' +
+                '<p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>' +
+                '<h4>Without a connection</h4>' +
+                '<p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 50 MB). After that, tapping the map works anywhere in the country with no signal.</p>' +
+                '<p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m; with a connection the app checks the exact forest type with the forestry server.</p>' +
+                '<p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>' +
+                '<p>EUNIS habitat needs a connection.</p>' +
+                '<h4>Forest age</h4>' +
+                '<p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016–2025); the app adds the years since. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>' +
+                '<h4>Language</h4>' +
+                '<p>Forest type names and geological descriptions exist only in Slovak and are shown as published.</p>' +
+                '<h4>Data sources</h4>' +
+                '<p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>' +
+                '<p><strong>Forest:</strong> NLC SR — stands with age and species (open data 2025, CC BY 4.0), forest types, tree species map</p>' +
+                '<p><strong>Geology:</strong> ŠGÚDŠ — Geological map 1:50 000</p>' +
+                '<p><strong>Base map:</strong> © OpenStreetMap contributors; satellite © Esri</p>'
+        },
+
+        sk: {
+            update: 'Nová verzia je pripravená — ťuknutím ju načítate',
+            hint: 'Ťuknite na mapu a zistíte biotop, les a geológiu',
+            net: 'Bez pripojenia — používam uložené údaje',
+            close: 'Zavrieť',
+            otherLang: 'English',
+            zoomIn: 'Priblížiť', zoomOut: 'Oddialiť', layers: 'Vrstvy',
+            locate: 'Zobraziť moju polohu',
+            helpBtn: 'Pomocník',
+            opacity: 'Priehľadnosť vrstiev',
+            opacityOf: name => 'Priehľadnosť: ' + name,
+            noOverlay: 'Nie je zapnutá žiadna vrstva',
+            layer_eunis: 'Biotopy EUNIS', layer_drev: 'Dreviny', layer_geo: 'Geologická mapa 1:50 000',
+            satellite: 'Satelit',
+            layersNote: 'Údaje po ťuknutí sú dostupné vždy',
+            locDenied: 'Prístup k polohe je pre túto aplikáciu zakázaný',
+            locFail: 'Polohu sa nepodarilo zistiť',
+
+            habitat: 'Biotop', forest: 'Les', geology: 'Geológia',
+            loading: 'Načítavam…',
+            checking: 'Overujem na serveri',
+            needsConn: 'Vyžaduje pripojenie',
+            eeaDown: 'Služba EEA je nedostupná',
+            source: 'Zdroj',
+            zone: (n, name) => 'Vegetačný stupeň ' + n + ' · ' + name,
+            zones: [null, 'dubový', 'bukovo-dubový', 'dubovo-bukový', 'bukový', 'jedľovo-bukový',
+                'smrekovo-bukovo-jedľový', 'smrekový', 'kosodrevinový'],
+            cat_H: 'Hospodársky les', cat_O: 'Ochranný les', cat_U: 'Les osobitného určenia',
+            stand: 'Porast',
+            noTrees: year => year ? 'V roku ' + year + ' bez stromov' : 'Bez zaznamenaných stromov',
+            ageUnknown: 'Vek neznámy',
+            age: n => 'Vek asi ' + n + ' ' + (n === 1 ? 'rok' : n >= 2 && n <= 4 ? 'roky' : 'rokov'),
+            tall: h => 'výška asi ' + h + ' m',
+            storeyAge: n => ', asi ' + n + ' r.',
+            scattered: 'Roztrúsené staršie stromy', older: 'Staršia etáž', younger: 'Mladšia etáž',
+            asof: (year, now) => 'Podľa programu starostlivosti o lesy z roku ' + year + ', vek prepočítaný na rok ' + now +
+                '. Plochy odvtedy vyťažené alebo poškodené sú mladšie.',
+            precision: 'Hranice lesných typov sú zjednodušené, môžu sa líšiť až o 200 m.',
+            notSaved: 'Nie je uložené na použitie offline. Uložíte to v ponuke <b>Offline</b>.',
+            forestErr: 'Údaje o lese sú nedostupné',
+            geoErr: 'Geologické údaje sú nedostupné',
+            nearest: m => 'Najbližšia zmapovaná plocha, asi ' + m + ' m odtiaľto.',
+            geoBounds: 'hranice ±200 m',
+            outside: 'Mimo zmapovaného územia (Slovensko).',
+            noData: 'Na tomto mieste nie sú žiadne údaje.',
+            copy: 'Kopírovať súradnice',
+            copied: 'Súradnice skopírované',
+
+            savedMsg: size => '<b>Údaje o lese a geológii sú uložené</b> (' + size + ' MB). Ťuknutie na mapu funguje aj bez pripojenia.',
+            newer: 'K dispozícii sú novšie údaje.',
+            updateBtn: size => 'Aktualizovať uložené údaje (' + size + ' MB)',
+            gone: 'Uložené údaje zmizli. Systém ich odstráni, keď má zariadenie málo miesta alebo keď aplikáciu odstránite z plochy. Uložte ich znova.',
+            savePrompt: 'Uložte si údaje o lese a geológii pre celé Slovensko, aby ťuknutie na mapu fungovalo aj bez pripojenia.',
+            saveBtn: size => 'Uložiť údaje na použitie offline (' + size + ' MB)',
+            noCaches: 'Tento prehliadač nedokáže ukladať údaje na použitie offline.',
+            connect: 'Na uloženie údajov sa pripojte k internetu.',
+            tilesNote: 'Mapové dlaždice, ktoré ste si už pozreli, sa uchovávajú automaticky a zobrazia sa aj offline.',
+            usage: size => 'Využité úložisko v tomto zariadení: ' + size + ' MB',
+            clearLegacy: 'Odstrániť mapu stiahnutú starou verziou',
+            clearCache: 'Vymazať uložené údaje a mapové dlaždice',
+            starting: 'Začínam…',
+            progress: (done, total) => done + ' z ' + total + ' MB',
+            saved: 'Uložené',
+            saveFail: why => 'Uloženie zlyhalo: ' + why + '. Skúste to znova.',
+            downloadFailed: 'sťahovanie zlyhalo',
+            serverBusy: 'údaje na serveri sa práve aktualizujú',
+            noConn: 'Bez pripojenia. Skúste to znova, keď budete online.',
+            confirmClear: 'Vymazať uložené údaje o lese a geológii a všetky uchované mapové dlaždice?',
+            cleared: 'Uložené údaje vymazané',
+            confirmLegacy: 'Vymazať mapové dlaždice stiahnuté starou verziou aplikácie? Uvoľní sa veľa miesta, ale táto mapa už nebude dostupná offline.',
+            removing: 'Odstraňujem…',
+
+            help:
+                '<h4>Ako to funguje</h4>' +
+                '<p>Ťuknite kdekoľvek na mapu a zobrazí sa biotop, lesný typ a geológia daného miesta. Ťuknutím na súradnice vo výsledku ich skopírujete.</p>' +
+                '<p>Tlačidlo so šípkou ukáže vašu polohu a drží mapu vycentrovanú na vás, kým ju neposuniete. Ďalším ťuknutím sledovanie vypnete.</p>' +
+                '<p>Tlačidlo vrstiev (vpravo hore) prepína podkladovú mapu a vrstvy: dreviny, biotopy EUNIS a geologickú mapu.</p>' +
+                '<h4>Bez pripojenia</h4>' +
+                '<p><strong>Uložiť údaje na použitie offline</strong> v ponuke Offline uloží údaje o lese a geológii pre celé Slovensko (asi 50 MB). Potom ťuknutie na mapu funguje kdekoľvek v krajine aj bez signálu.</p>' +
+                '<p>Hranice porastov sú presné asi na 10 m. Hranice lesných typov a geológie sú zjednodušené a môžu sa líšiť až o 200 m; s pripojením si aplikácia overí presný lesný typ na serveri NLC.</p>' +
+                '<p>Mapové dlaždice, ktoré ste si už pozreli, zostávajú uložené a zobrazia sa aj offline. Pred cestou si oblasť raz pozrite s pripojením.</p>' +
+                '<p>Biotop EUNIS vyžaduje pripojenie.</p>' +
+                '<h4>Vek lesa</h4>' +
+                '<p>Vek a dreviny pochádzajú z programov starostlivosti o lesy, ktoré zverejňuje NLC. Program opisuje porast v roku, keď začal platiť (2016–2025); aplikácia pripočíta roky, ktoré odvtedy uplynuli. Porast, ktorý bol po začiatku platnosti programu vyťažený alebo ho poškodil vietor či lykožrút, bude stále ukazovať pôvodný vek.</p>' +
+                '<h4>Jazyk</h4>' +
+                '<p>Podrobné názvy biotopov EUNIS (úroveň 3) sú dostupné len v angličtine a zobrazujú sa tak, ako ich zverejňuje EEA.</p>' +
+                '<h4>Zdroje údajov</h4>' +
+                '<p><strong>Biotop:</strong> EEA Ecosystem Type Map v3.1 (EUNIS úroveň 2 a 3)</p>' +
+                '<p><strong>Les:</strong> NLC SR — porasty s vekom a drevinami (otvorené údaje 2025, CC BY 4.0), lesné typy, mapa drevín</p>' +
+                '<p><strong>Geológia:</strong> ŠGÚDŠ — Geologická mapa 1:50 000</p>' +
+                '<p><strong>Podkladová mapa:</strong> © prispievatelia OpenStreetMap; satelit © Esri</p>'
+        }
+    };
+
+    // Saved choice, else the first Slovak, Czech or English entry among the
+    // device's languages, else English.
+    function firstLang() {
+        const saved = store.get('lang', null);
+        if (saved === 'sk' || saved === 'en') return saved;
+        const wanted = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        for (const l of wanted) {
+            const code = String(l).toLowerCase().slice(0, 2);
+            if (code === 'sk' || code === 'cs') return 'sk';
+            if (code === 'en') return 'en';
+        }
+        return 'en';
+    }
+    let lang = firstLang();
+
+    function t(key) {
+        const v = T[lang][key];
+        return typeof v === 'function' ? v.apply(null, Array.prototype.slice.call(arguments, 1)) : v;
+    }
+
+    // Slovak writes decimals with a comma
+    function dec(n, digits) {
+        const s = n.toFixed(digits);
+        return lang === 'sk' ? s.replace('.', ',') : s;
     }
 
     // ------------------------------------------------------------ updates
@@ -323,7 +540,7 @@
     }
 
     const nlcAttr = '&copy; <a href="https://web.nlcsk.org">NLC</a>';
-    const geoAttr = '&copy; <a href="https://www.geology.sk">SG&Uacute;D&Scaron;</a>';
+    const geoAttr = '&copy; <a href="https://www.geology.sk">&Scaron;G&Uacute;D&Scaron;</a>';
     const eeaAttr = '&copy; <a href="https://www.eea.europa.eu">EEA</a>';
 
     // ------------------------------------------------------------ data packs
@@ -569,18 +786,12 @@
 
     // ------------------------------------------------------------ layers
 
-    const CATEGORY = {
-        H: { text: 'Commercial', cls: 'cat-H' },
-        O: { text: 'Protective', cls: 'cat-O' },
-        U: { text: 'Special purpose', cls: 'cat-U' }
-    };
-
     const layers = [
-        { id: 'eunis', name: 'EUNIS habitats',
+        { id: 'eunis',
           layer: wms('https://bio.discomap.eea.europa.eu/arcgis/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/WMSServer', eeaAttr, { layers: '0' }), on: false },
-        { id: 'drev', name: 'Tree species',
+        { id: 'drev',
           layer: wms('https://gis.nlcsk.org/arcgis/services/Inspire/DrevinoveZlozenie/MapServer/WmsServer', nlcAttr, { layers: '0' }), on: true },
-        { id: 'geo', name: 'Geological map 1:50k',
+        { id: 'geo',
           layer: wms('https://ags.geology.sk/arcgis/services/WebServices/GM50/MapServer/WMSServer', geoAttr, { layers: '0', version: '1.1.1' }), on: false }
     ];
 
@@ -603,17 +814,27 @@
         });
     }
 
-    const overlays = {};
-    layers.forEach(l => { overlays[l.name] = l.layer; });
-    const layerControl = L.control.layers({ 'OpenStreetMap': osm, 'Satellite': satellite }, overlays, { collapsed: true }).addTo(map);
-    (function () {
+    const layerName = l => t('layer_' + l.id);
+
+    // The layer menu takes its labels when it is built: build it again
+    // whenever the language changes.
+    let layerControl = null;
+    function buildLayerControl() {
+        if (layerControl) layerControl.remove();
+        const bases = { 'OpenStreetMap': osm }, overlays = {};
+        bases[t('satellite')] = satellite;
+        layers.forEach(l => { overlays[layerName(l)] = l.layer; });
+        layerControl = L.control.layers(bases, overlays, { collapsed: true }).addTo(map);
         const box = layerControl.getContainer().querySelector('.leaflet-control-layers-overlays');
-        if (!box) return;
-        const note = document.createElement('div');
-        note.className = 'layers-note';
-        note.textContent = 'Tap info is always available';
-        box.parentNode.appendChild(note);
-    })();
+        if (box) {
+            const note = document.createElement('div');
+            note.className = 'layers-note';
+            note.textContent = t('layersNote');
+            box.parentNode.appendChild(note);
+        }
+        const toggle = layerControl.getContainer().querySelector('.leaflet-control-layers-toggle');
+        if (toggle) { toggle.title = t('layers'); toggle.setAttribute('aria-label', t('layers')); }
+    }
 
     L.control.scale({ imperial: false }).addTo(map);
 
@@ -641,9 +862,10 @@
         onAdd: function () {
             const bar = L.DomUtil.create('div', 'leaflet-bar hx-bar');
             bar.innerHTML =
-                '<a href="#" id="locate-btn" role="button" title="Show my position" aria-label="Show my position">' +
+                '<a href="#" id="locate-btn" role="button" data-t-title="locate">' +
                 '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5v1l7 2.5 2.5 7h1z"/></svg></a>' +
-                '<a href="#" id="help-btn" role="button" title="Help" aria-label="Help">?</a>';
+                '<a href="#" id="help-btn" role="button" data-t-title="helpBtn">?</a>' +
+                '<a href="#" id="lang-btn" class="lang" role="button"></a>';
             L.DomEvent.disableClickPropagation(bar);
             return bar;
         }
@@ -674,8 +896,8 @@
             const pct = Math.round(l.layer.options.opacity * 100);
             const row = document.createElement('div');
             row.className = 'opacity-row';
-            row.innerHTML = '<span class="lbl">' + esc(l.name) + '</span>' +
-                '<input type="range" min="0" max="100" value="' + pct + '" aria-label="' + esc(l.name) + ' opacity">' +
+            row.innerHTML = '<span class="lbl">' + esc(layerName(l)) + '</span>' +
+                '<input type="range" min="0" max="100" value="' + pct + '" aria-label="' + esc(t('opacityOf', layerName(l))) + '">' +
                 '<span class="pct">' + pct + '%</span>';
             const label = row.querySelector('.pct');
             row.querySelector('input').addEventListener('input', function () {
@@ -685,7 +907,7 @@
             row.querySelector('input').addEventListener('change', savePrefs);
             opacitySliders.appendChild(row);
         });
-        if (!opacitySliders.firstChild) opacitySliders.innerHTML = '<div class="opacity-row">No overlay is switched on</div>';
+        if (!opacitySliders.firstChild) opacitySliders.innerHTML = '<div class="opacity-row">' + esc(t('noOverlay')) + '</div>';
     }
 
     opacityToggle.addEventListener('click', () => {
@@ -742,7 +964,7 @@
     });
 
     map.on('locationerror', e => {
-        if (askedByUser) toast(e.code === 1 ? 'Location access was denied for this app' : 'Could not get your position');
+        if (askedByUser) toast(t(e.code === 1 ? 'locDenied' : 'locFail'));
         stopWatch();
     });
 
@@ -903,20 +1125,117 @@
         return Promise.all([level2, level3.catch(() => null)]).then(r => ({ label: r[0], l3: r[1] }));
     }
 
-    // Tree species codes of the forest management plans (decree 297/2011).
-    // Codes not listed here are shown as they are.
+    // Tree species abbreviations used in stand descriptions (NLC, "Zoznam
+    // lesných drevín a ich skratiek používaný pri opise porastov"): Slovak and
+    // English name. TS is not in that list. Codes not listed here are shown
+    // as they are.
     const SPECIES = {
-        SM: 'spruce', JD: 'fir', BO: 'Scots pine', BC: 'black pine', SC: 'larch', KS: 'dwarf pine',
-        DG: 'Douglas fir', VJ: 'Weymouth pine', LB: 'stone pine',
-        BK: 'beech', DZ: 'sessile oak', DL: 'pedunculate oak', CR: 'Turkey oak', DC: 'red oak', DP: 'downy oak',
-        HB: 'hornbeam', JH: 'sycamore', JM: 'Norway maple', JP: 'field maple', JS: 'ash', BH: 'wych elm',
-        BR: 'birch', JL: 'black alder', LM: 'small-leaved lime', LV: 'large-leaved lime', AG: 'black locust',
-        OS: 'aspen', TB: 'white poplar', TC: 'black poplar', TS: 'hybrid poplar', VB: 'white willow',
-        JB: 'rowan', CS: 'wild cherry', OC: 'black walnut', GJ: 'sweet chestnut'
+        SM: ['smrek', 'spruce'], SP: ['smrek pichľavý', 'blue spruce'], SO: ['smrek omorikový', 'Serbian spruce'],
+        JD: ['jedľa', 'fir'], JO: ['jedľa obrovská', 'grand fir'],
+        BO: ['borovica lesná', 'Scots pine'], BC: ['borovica čierna', 'black pine'], BS: ['borovica Banksova', 'jack pine'],
+        KS: ['kosodrevina', 'dwarf pine'], VJ: ['vejmutovka', 'Weymouth pine'], LB: ['limba', 'stone pine'],
+        BB: ['borovica barinná', 'bog pine'], DG: ['duglaska', 'Douglas fir'],
+        SC: ['smrekovec', 'larch'], SJ: ['smrekovec japonský', 'Japanese larch'], TX: ['tis', 'yew'],
+        DL: ['dub letný', 'pedunculate oak'], DZ: ['dub zimný', 'sessile oak'], DC: ['dub červený', 'red oak'],
+        DP: ['dub plstnatý', 'downy oak'], CR: ['cer', 'Turkey oak'], DX: ['dub močiarny', 'pin oak'],
+        DS: ['dub letný slavónsky', 'Slavonian oak'],
+        BK: ['buk', 'beech'], HB: ['hrab', 'hornbeam'],
+        BH: ['brest horský', 'wych elm'], BP: ['brest poľný', 'field elm'], VZ: ['brest väzový', 'white elm'],
+        BD: ['brest sibírsky', 'Siberian elm'],
+        JH: ['javor horský', 'sycamore'], JM: ['javor mliečny', 'Norway maple'], JP: ['javor poľný', 'field maple'],
+        JT: ['javor tatársky', 'Tatar maple'], JI: ['javor introdukovaný', 'introduced maple'],
+        JJ: ['javorovec jaseňolistý', 'box elder'],
+        JS: ['jaseň štíhly', 'ash'], JU: ['jaseň úzkolistý', 'narrow-leaved ash'], JA: ['jaseň americký', 'American ash'],
+        JK: ['jaseň manový', 'manna ash'], PJ: ['pajaseň', 'tree of heaven'],
+        JL: ['jelša lepkavá', 'black alder'], JX: ['jelša sivá', 'grey alder'], JZ: ['jelša zelená', 'green alder'],
+        BR: ['breza', 'birch'], BA: ['breza plstnatá', 'downy birch'],
+        LM: ['lipa malolistá', 'small-leaved lime'], LV: ['lipa veľkolistá', 'large-leaved lime'],
+        AG: ['agát', 'black locust'],
+        VB: ['vŕba biela', 'white willow'], VF: ['vŕba krehká', 'crack willow'], VK: ['vŕba krovitá', 'shrub willow'],
+        VV: ['vŕba hlavová', 'pollard willow'],
+        JB: ['jarabina vtáčia', 'rowan'], MK: ['mukyňa', 'whitebeam'], BX: ['brekyňa', 'wild service tree'],
+        OK: ['oskoruša', 'service tree'],
+        TB: ['topoľ biely', 'white poplar'], TC: ['topoľ čierny', 'black poplar'], TI: ['topoľ I-214', 'poplar I-214'],
+        TR: ['topoľ Robusta', 'poplar Robusta'], TS: ['topoľ šľachtený', 'hybrid poplar'], OS: ['osika', 'aspen'],
+        CS: ['čerešňa vtáčia', 'wild cherry'], MH: ['mahalebka', 'mahaleb cherry'], TP: ['čremcha', 'bird cherry'],
+        OC: ['orech čierny', 'black walnut'], OV: ['orech vlašský', 'walnut'], OH: ['hikória', 'hickory'],
+        GJ: ['gaštan jedlý', 'sweet chestnut'], GK: ['pagaštan konský', 'horse chestnut'],
+        HR: ['hruška', 'wild pear'], JN: ['jabloň planá', 'crab apple'], PL: ['platan', 'plane']
     };
 
     function speciesText(list) {
-        return list.map(s => esc(SPECIES[s.c] || s.c) + (s.p === null ? '' : '&nbsp;' + s.p + '&nbsp;%')).join(', ');
+        const name = c => SPECIES[c] ? SPECIES[c][lang === 'sk' ? 0 : 1] : c;
+        return list.map(s => esc(name(s.c)) + (s.p === null ? '' : '&nbsp;' + s.p + '&nbsp;%')).join(', ');
+    }
+
+    // Kinds of forest land that are not stands. The data has them in Slovak;
+    // those without a safe English equivalent stay as they are.
+    const KIND_EN = {
+        'Iné lesné pozemky': 'Other forest land',
+        'Lesné sklady': 'Timber yard',
+        'Vodné plochy na LP': 'Water on forest land',
+        'Pozemky slúžiace poľov. hosp.': 'Game management land',
+        'Lesné cesty': 'Forest road',
+        'Budovy na les. pozemkoch': 'Buildings on forest land',
+        'Neúrodné lesné pozemky': 'Unproductive forest land',
+        'Vysokohor. pozemky': 'High-mountain land',
+        'Pozemok bez HÚL': 'Land without a forest plan',
+        'Elektrovody': 'Power line corridor',
+        'Lesné škôlky': 'Forest nursery',
+        'Ostatné produktovody': 'Pipeline corridor',
+        'Rozdeľov. prieseky': 'Forest ride',
+        'Semenné sady': 'Seed orchard'
+    };
+    function kindName(kind) { return lang === 'en' && KIND_EN[kind] || kind; }
+
+    // Geology: unit and age are short Slovak terms that translate word for
+    // word; rock descriptions and formation names are left in Slovak.
+    const GEO_UNIT_EN = {
+        'kvartér': 'Quaternary', 'neogén': 'Neogene', 'paleogén': 'Paleogene', 'krieda': 'Cretaceous', 'jura': 'Jurassic',
+        'trias': 'Triassic', 'perm': 'Permian', 'karbón': 'Carboniferous', 'paleozoikum st.': 'Early Paleozoic',
+        'flyš': 'Flysch', 'bradlové pásmo': 'Klippen Belt', 'kryštalinikum': 'Crystalline basement',
+        'neovulkanity': 'Neogene volcanics', 'voda': 'Water'
+    };
+    const GEO_WORD_EN = {
+        'mladší': 'Late', 'mladšia': 'Late', 'mladšie': 'Late', 'starší': 'Early', 'staršia': 'Early', 'staršie': 'Early',
+        'strašia': 'Early', 'stredný': 'Middle', 'stredná': 'Middle',
+        'holocén': 'Holocene', 'pleistocén': 'Pleistocene', 'pliocén': 'Pliocene', 'miocén': 'Miocene',
+        'oligocén': 'Oligocene', 'eocén': 'Eocene', 'paleocén': 'Paleocene', 'paleogén': 'Paleogene',
+        'krieda': 'Cretaceous', 'jrieda': 'Cretaceous', 'senón': 'Senonian', 'jura': 'Jurassic', 'trias': 'Triassic',
+        'perm': 'Permian', 'karbón': 'Carboniferous', 'devón': 'Devonian', 'silúr': 'Silurian', 'ordovik': 'Ordovician',
+        'kambrium': 'Cambrian', 'paleozoikum': 'Paleozoic', 'proterozoikum': 'Proterozoic',
+        'hercýnske': 'Hercynian', 'gemeridné': 'Gemeric', 'alpínske': 'Alpine',
+        'granitoidy': 'granitoids', 'intruzíva': 'intrusions', 'tektonity': 'tectonites', 'aj': 'also', 'resp': 'or'
+    };
+    function geoUnit(unit) { return lang === 'en' && GEO_UNIT_EN[unit] || unit; }
+    function geoAge(age) {
+        if (lang !== 'en') return age;
+        return age.replace(/resp\./g, 'resp').replace(/[A-Za-zÀ-ž]+/g, w => GEO_WORD_EN[w.toLowerCase()] || w);
+    }
+
+    // EUNIS level 2 classes of the EEA map arrive as "G1 - Broadleaved
+    // deciduous woodland"; Slovak names by class code.
+    const EUNIS_SK = {
+        C1: 'Stojaté povrchové vody', C2: 'Tečúce povrchové vody', C3: 'Pobrežná zóna vnútrozemských vôd',
+        D1: 'Vrchoviská', D2: 'Údolné a prechodné rašeliniská, chudobné slatiny',
+        D4: 'Bázické slatiny a vápnité prameniská', D5: 'Porasty ostríc a trste',
+        E1: 'Suché trávne porasty', E2: 'Mezofilné trávne porasty', E3: 'Sezónne vlhké a mokré trávne porasty',
+        E4: 'Alpínske a subalpínske trávne porasty', E5: 'Lesné lemy, rúbaniská a vysokobylinné porasty',
+        E6: 'Vnútrozemské slané stepi', E7: 'Riedko zalesnené trávne porasty',
+        F2: 'Arktické, alpínske a subalpínske kroviny', F3: 'Kroviny mierneho pásma a stredomorských hôr',
+        F4: 'Vresoviská mierneho pásma', F9: 'Brehové a slatinné kroviny', FA: 'Živé ploty', FB: 'Krovinové plantáže',
+        G1: 'Listnaté opadavé lesy', G2: 'Listnaté vždyzelené lesy', G3: 'Ihličnaté lesy',
+        G4: 'Zmiešané listnaté a ihličnaté lesy',
+        G5: 'Stromoradia, malé umelé lesíky, čerstvé rúbane, mladiny a výmladkové lesy',
+        H2: 'Sutiny', H3: 'Vnútrozemské skalné steny, plošiny a výchozy',
+        H5: 'Vnútrozemské biotopy s veľmi riedkou alebo žiadnou vegetáciou',
+        I1: 'Orná pôda a zeleninové záhrady', I2: 'Obrábané plochy záhrad a parkov',
+        J1: 'Zástavba miest a obcí', J2: 'Riedka zástavba', J3: 'Ťažobné areály',
+        J4: 'Dopravné siete a iné spevnené plochy', J5: 'Umelé vodné plochy a súvisiace stavby', J6: 'Skládky odpadu'
+    };
+    function eunisLabel(label) {
+        const m = lang === 'sk' && /^([A-Z][0-9A-Z])\s*-\s/.exec(label);
+        return m && EUNIS_SK[m[1]] ? m[1] + ' - ' + EUNIS_SK[m[1]] : label;
     }
 
     // Age and species per storey. Ages are from the year the stand's forest
@@ -929,27 +1248,22 @@
         const main = list[0];
         let html = '';
         if (!main.sp.length && !main.age) {
-            html += '<div class="age">No trees recorded' + (stand.year ? ' in ' + stand.year : '') + '</div>';
+            html += '<div class="age">' + esc(t('noTrees', stand.year)) + '</div>';
         } else {
-            html += '<div class="age">' + (main.age === null ? 'Age unknown' : 'About ' + (main.age + grown) + ' years old') + '</div>';
+            html += '<div class="age">' + esc(main.age === null ? t('ageUnknown') : t('age', main.age + grown)) + '</div>';
             // Height is from the plan year too; young stands outgrow it quickly, so
             // it is only shown where a few years make little difference.
-            const tall = main.h && main.age >= 40 ? ' &middot; about ' + main.h + '&nbsp;m tall' : '';
+            const tall = main.h && main.age >= 40 ? ' &middot; ' + esc(t('tall', main.h)) : '';
             if (main.sp.length) html += '<div class="species">' + speciesText(main.sp) + tall + '</div>';
         }
         list.slice(1).forEach(s => {
-            const label = s.et === 9 ? 'Scattered older trees' : (s.age !== null && main.age !== null && s.age > main.age ? 'Older storey' : 'Younger storey');
-            html += '<div class="storey">' + label + (s.age === null ? '' : ', about ' + (s.age + grown) + ' y') +
+            const label = t(s.et === 9 ? 'scattered' : (s.age !== null && main.age !== null && s.age > main.age ? 'older' : 'younger'));
+            html += '<div class="storey">' + esc(label + (s.age === null ? '' : t('storeyAge', s.age + grown))) +
                 (s.sp.length ? ': ' + speciesText(s.sp) : '') + '</div>';
         });
-        if (stand.year) {
-            html += '<div class="asof">From the ' + stand.year + ' forest plan, age carried forward to ' + now +
-                '. Areas logged or damaged since then are younger.</div>';
-        }
+        if (stand.year) html += '<div class="asof">' + esc(t('asof', stand.year, now)) + '</div>';
         return html;
     }
-
-    const ZONES = [null, 'oak', 'beech-oak', 'oak-beech', 'beech', 'fir-beech', 'spruce-beech-fir', 'spruce', 'dwarf pine'];
 
     // The live answer wins when there is one; the pack answer is shown
     // meanwhile and stays when the service cannot be reached.
@@ -962,31 +1276,35 @@
     }
 
     function section(label, body, busy) {
-        return '<div class="section"><div class="section-label">' + label +
-            (busy ? '<span class="busy" title="Checking with the server"></span>' : '') + '</div>' + body + '</div>';
+        return '<div class="section"><div class="section-label">' + esc(label) +
+            (busy ? '<span class="busy" title="' + esc(t('checking')) + '"></span>' : '') + '</div>' + body + '</div>';
     }
 
     function precisionNote(slots) {
         // Only for answers that came from the simplified pack and are final.
         const fromPack = slots.filter(s => !s.busy && settled(s) === s.pack && s.pack && s.pack.state === 'ok');
         if (!fromPack.length) return '';
-        return '<div class="note">Forest type boundaries are simplified, may be off by up to 200 m.</div>';
+        return '<div class="note">' + esc(t('precision')) + '</div>';
     }
 
     function render(st) {
         let html = '', any = false, pending = false;
-        const offlineMsg = '<div class="muted">Not saved for offline use. Open <b>Offline</b> to save it.</div>';
+        const offlineMsg = '<div class="muted">' + t('notSaved') + '</div>';
+        const loading = '<div class="loading">' + esc(t('loading')) + '</div>';
+        const muted = key => '<div class="muted">' + esc(t(key)) + '</div>';
+        const source = (url, name, extra) => '<div class="source">' + esc(t('source')) + ': <a href="' + url +
+            '" target="_blank" rel="noopener">' + name + '</a>' + (extra ? ' &middot; ' + esc(extra) : '') + '</div>';
 
         // Habitat
         const e = st.eunis;
-        if (e.state === 'load') { pending = true; html += section('Habitat', '<div class="loading">Loading&hellip;</div>'); }
-        else if (e.state === 'offline') html += section('Habitat', '<div class="muted">Needs a connection</div>');
-        else if (e.state === 'err') html += section('Habitat', '<div class="muted">EEA service not reachable</div>');
+        if (e.state === 'load') { pending = true; html += section(t('habitat'), loading); }
+        else if (e.state === 'offline') html += section(t('habitat'), muted('needsConn'));
+        else if (e.state === 'err') html += section(t('habitat'), muted('eeaDown'));
         else if (e.state === 'ok') {
             any = true;
             let body = '';
             if (e.label) {
-                body += '<div class="eunis-label">' + esc(e.label) + '</div>';
+                body += '<div class="eunis-label">' + esc(eunisLabel(e.label)) + '</div>';
                 // Level 3 only when it refines the same level 1 category
                 if (e.l3 && e.label.charAt(0) === e.l3.code.charAt(0)) {
                     body += '<div class="eunis-l1">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
@@ -994,7 +1312,7 @@
             } else {
                 body += '<div class="eunis-label">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
             }
-            html += section('Habitat', body + '<div class="source">Source: <a href="https://www.eea.europa.eu" target="_blank" rel="noopener">EEA</a></div>');
+            html += section(t('habitat'), body + source('https://www.eea.europa.eu', 'EEA'));
         }
 
         // Forest
@@ -1004,28 +1322,28 @@
             any = true;
             let body = '';
             if (type && type.state === 'ok') {
-                const t = type.items[0];
-                if (t.lt) body += '<div class="type-name">' + esc(t.lt) + '</div>';
-                if (t.hslt) body += '<div class="hslt-name">' + esc(t.hslt) + '</div>';
-                if (ZONES[t.lvs]) body += '<div class="zone">Vegetation zone ' + t.lvs + ' &middot; ' + ZONES[t.lvs] + '</div>';
+                const ty = type.items[0], zone = t('zones')[ty.lvs];
+                if (ty.lt) body += '<div class="type-name">' + esc(ty.lt) + '</div>';
+                if (ty.hslt) body += '<div class="hslt-name">' + esc(ty.hslt) + '</div>';
+                if (zone) body += '<div class="zone">' + esc(t('zone', ty.lvs, zone)) + '</div>';
             }
             if (stand && stand.state === 'ok') {
-                const s = stand.items[0], cat = CATEGORY[s.kl];
+                const s = stand.items[0], cat = /^[HOU]$/.test(s.kl || '') ? s.kl : null;
                 body += storeysHtml(s);
                 body += '<div>';
-                if (cat) body += '<span class="category-tag ' + cat.cls + '">' + cat.text + ' forest</span>';
-                const what = (s.kind ? esc(s.kind) : 'Stand') + (s.no ? ' ' + esc(s.no) : '');
-                body += '<span class="area">' + what + (s.ha !== null ? ' &middot; ' + s.ha.toFixed(2) + ' ha' : '') + '</span>';
+                if (cat) body += '<span class="category-tag cat-' + cat + '">' + esc(t('cat_' + cat)) + '</span>';
+                const what = esc(s.kind ? kindName(s.kind) : t('stand')) + (s.no ? ' ' + esc(s.no) : '');
+                body += '<span class="area">' + what + (s.ha !== null ? ' &middot; ' + dec(s.ha, 2) + ' ha' : '') + '</span>';
                 body += '</div>';
             }
             body += precisionNote([st.type]);
-            body += '<div class="source">Source: <a href="https://web.nlcsk.org" target="_blank" rel="noopener">NLC SR</a></div>';
-            html += section('Forest', body, forestBusy);
+            body += source('https://web.nlcsk.org', 'NLC SR');
+            html += section(t('forest'), body, forestBusy);
         } else if (!stand || !type) {
             pending = true;
-            html += section('Forest', '<div class="loading">Loading&hellip;</div>');
+            html += section(t('forest'), loading);
         } else if (stand.state === 'err' && type.state === 'err') {
-            html += section('Forest', isOnline() ? '<div class="muted">Forest data not reachable</div>' : offlineMsg);
+            html += section(t('forest'), isOnline() ? muted('forestErr') : offlineMsg);
         }
 
         // Geology
@@ -1038,29 +1356,30 @@
                 if (seen[g.popis]) return;
                 seen[g.popis] = true;
                 body += '<div class="geo-name">' + esc(g.popis) + '</div>';
-                const details = [g.utvar, g.vek, g.suv].filter(Boolean);
+                const details = [g.utvar && geoUnit(g.utvar), g.vek && geoAge(g.vek), g.suv].filter(Boolean);
                 if (details.length) body += '<div class="geo-age">' + esc(details.join(' · ')) + '</div>';
             });
-            if (geo.approx) body += '<div class="note">Nearest mapped area, about ' + geo.approx + ' m away.</div>';
-            body += '<div class="source">Source: <a href="https://www.geology.sk" target="_blank" rel="noopener">SGÚDŠ</a> &middot; boundaries &plusmn;200 m</div>';
-            html += section('Geology', body, st.geo.busy);
+            if (geo.approx) body += '<div class="note">' + esc(t('nearest', geo.approx)) + '</div>';
+            body += source('https://www.geology.sk', 'ŠGÚDŠ', t('geoBounds'));
+            html += section(t('geology'), body, st.geo.busy);
         } else if (!geo) {
             pending = true;
-            html += section('Geology', '<div class="loading">Loading&hellip;</div>');
+            html += section(t('geology'), loading);
         } else if (geo.state === 'err') {
-            html += section('Geology', isOnline() ? '<div class="muted">Geology data not reachable</div>' : offlineMsg);
+            html += section(t('geology'), isOnline() ? muted('geoErr') : offlineMsg);
         }
 
         if (!any && !pending && html === '') {
             const outside = [st.stand, st.type, st.geo].every(s => s.pack && s.pack.state === 'outside');
-            html = '<p class="muted">' + (outside ? 'Outside the mapped area (Slovakia).' : 'No data at this location.') + '</p>';
+            html = '<p class="muted">' + esc(t(outside ? 'outside' : 'noData')) + '</p>';
         }
 
         const coords = st.ll.lat.toFixed(7) + 'N, ' + st.ll.lng.toFixed(7) + 'E';
         return '<div class="fi">' + html +
-            '<button class="coords" data-coords="' + coords + '" title="Copy coordinates">' + coords + '</button></div>';
+            '<button class="coords" data-coords="' + coords + '" title="' + esc(t('copy')) + '">' + coords + '</button></div>';
     }
 
+    let repaint = null;     // redraws the open popup, e.g. in another language
     let tapCount = 0;
 
     function identify(ll) {
@@ -1074,6 +1393,7 @@
         const popup = L.popup({ maxWidth: 300, maxHeight: Math.max(220, Math.min(420, window.innerHeight - 160)), autoPanPaddingTopLeft: [50, 10] })
             .setLatLng(ll).setContent(render(st)).openOn(map);
         const paint = () => { if (tap === tapCount && popup.isOpen()) popup.setContent(render(st)); };
+        repaint = paint;
 
         Object.keys(SLOTS).forEach(key => {
             const def = SLOTS[key], slot = st[key];
@@ -1116,7 +1436,7 @@
         e.popup.getElement().addEventListener('click', ev => {
             const btn = ev.target.closest && ev.target.closest('.coords');
             if (!btn || !navigator.clipboard) return;
-            navigator.clipboard.writeText(btn.getAttribute('data-coords')).then(() => toast('Coordinates copied'), () => {});
+            navigator.clipboard.writeText(btn.getAttribute('data-coords')).then(() => toast(t('copied')), () => {});
         });
     });
 
@@ -1156,29 +1476,29 @@
         saveBtn.style.display = 'none';
 
         if (saved) {
-            html += '<p><b>Forest &amp; geology data is saved</b> (' + size(saved.manifest) + ' MB). Tapping the map works without a connection.</p>';
+            html += '<p>' + t('savedMsg', size(saved.manifest)) + '</p>';
             if (manifest && manifest.version !== saved.manifest.version) {
-                html += '<div class="warn">Newer data is available.</div>';
-                saveBtn.textContent = 'Update saved data (' + size(manifest) + ' MB)';
+                html += '<div class="warn">' + esc(t('newer')) + '</div>';
+                saveBtn.textContent = t('updateBtn', size(manifest));
                 saveBtn.style.display = '';
             }
             if (!flag) store.set('saved', { version: saved.manifest.version, at: Date.now() });
         } else {
             if (flag) {
-                html += '<div class="warn">The saved data is gone. The system removes it when the device is low on space or the app is deleted from the home screen. Save it again.</div>';
+                html += '<div class="warn">' + esc(t('gone')) + '</div>';
                 store.set('saved', null);
             }
-            html += '<p>Save the forest &amp; geology data for all of Slovakia to use tap info without a connection.</p>';
+            html += '<p>' + t('savePrompt') + '</p>';
             if (hasCaches && manifest) {
-                saveBtn.textContent = 'Save data for offline (' + size(manifest) + ' MB)';
+                saveBtn.textContent = t('saveBtn', size(manifest));
                 saveBtn.style.display = '';
             } else if (!hasCaches) {
-                html += '<div class="warn">This browser cannot store data for offline use.</div>';
+                html += '<div class="warn">' + esc(t('noCaches')) + '</div>';
             } else {
-                html += '<div class="warn">Connect to the internet to save the data.</div>';
+                html += '<div class="warn">' + esc(t('connect')) + '</div>';
             }
         }
-        html += '<p class="small">Map tiles you have looked at are kept automatically and shown again offline.</p>';
+        html += '<p class="small">' + esc(t('tilesNote')) + '</p>';
         html += '<p class="small" id="offline-usage"></p>';
         info.innerHTML = html;
         $('clear-legacy').style.display = legacy ? '' : 'none';
@@ -1188,7 +1508,7 @@
         if (navigator.storage && navigator.storage.estimate) {
             navigator.storage.estimate().then(est => {
                 const el = $('offline-usage');
-                if (el && est && est.usage > 1048576) el.textContent = 'Storage used on this device: ' + mb(est.usage) + ' MB';
+                if (el && est && est.usage > 1048576) el.textContent = t('usage', mb(est.usage));
             }).catch(() => {});
         }
     }
@@ -1232,7 +1552,7 @@
                 parts.push(blob);
                 got = blob.size;
             }
-            if (got !== entry.bytes) throw new Error('The data on the server is being updated');
+            if (got !== entry.bytes) throw new Error(t('serverBusy'));
             await cache.put(key, new Response(new Blob(parts, { type: 'application/octet-stream' }), {
                 headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(got) }
             }));
@@ -1259,7 +1579,7 @@
         progress.style.display = 'block';
         actions.style.display = 'none';
         bar.style.width = '0%';
-        status.textContent = 'Starting…';
+        status.textContent = t('starting');
 
         // Ask the browser not to evict this origin's storage under pressure.
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -1270,12 +1590,12 @@
         try {
             await savePacks((done, total) => {
                 bar.style.width = Math.round(done / total * 100) + '%';
-                status.textContent = mb(done) + ' of ' + mb(total) + ' MB';
+                status.textContent = t('progress', mb(done), mb(total));
             });
-            status.textContent = 'Saved';
+            status.textContent = t('saved');
         } catch (e) {
             failed = e;
-            status.textContent = isOnline() ? 'Could not save: ' + (e && e.message || 'download failed') + '. Try again.' : 'No connection. Try again when online.';
+            status.textContent = isOnline() ? t('saveFail', e && e.message || t('downloadFailed')) : t('noConn');
         }
         if (wakeLock) wakeLock.release().catch(() => {});
         setTimeout(() => {
@@ -1287,23 +1607,67 @@
     });
 
     $('clear-cache').addEventListener('click', async () => {
-        if (!hasCaches || !confirm('Delete the saved forest & geology data and all kept map tiles?')) return;
+        if (!hasCaches || !confirm(t('confirmClear'))) return;
         const names = await caches.keys();
         await Promise.all(names.filter(n => n === PACK_CACHE || n.indexOf('hxsk-tiles-') === 0).map(n => caches.delete(n)));
         store.set('saved', null);
         savedP = null;
         Object.keys(packP).forEach(k => delete packP[k]);
         refreshOffline();
-        toast('Saved data cleared');
+        toast(t('cleared'));
     });
 
     $('clear-legacy').addEventListener('click', async () => {
-        if (!confirm('Delete the map tiles downloaded by the old version of this app? This frees a lot of space, but that map will no longer be available offline.')) return;
-        $('clear-legacy').textContent = 'Removing…';
+        if (!confirm(t('confirmLegacy'))) return;
+        $('clear-legacy').textContent = t('removing');
         await caches.delete(LEGACY_CACHE).catch(() => {});
-        $('clear-legacy').textContent = 'Remove map download from the old version';
+        $('clear-legacy').textContent = t('clearLegacy');
         refreshOffline();
     });
+
+    // ------------------------------------------------------------ language switch
+
+    function applyLang() {
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.getAttribute('data-t')); });
+        document.querySelectorAll('[data-t-title]').forEach(el => {
+            const text = t(el.getAttribute('data-t-title'));
+            el.title = text;
+            el.setAttribute('aria-label', text);
+        });
+        $('help-body').innerHTML = t('help');
+        document.querySelectorAll('#lang-row button').forEach(b => b.classList.toggle('on', b.getAttribute('data-lang') === lang));
+        // The button on the map offers the other language
+        const langBtn = $('lang-btn');
+        langBtn.textContent = lang === 'sk' ? 'EN' : 'SK';
+        langBtn.title = t('otherLang');
+        langBtn.setAttribute('aria-label', t('otherLang'));
+        if (map.zoomControl) {
+            [['_zoomInButton', 'zoomIn'], ['_zoomOutButton', 'zoomOut']].forEach(p => {
+                const btn = map.zoomControl[p[0]];
+                if (btn) { btn.title = t(p[1]); btn.setAttribute('aria-label', t(p[1])); }
+            });
+        }
+        buildLayerControl();
+        if (opacityOpen) buildOpacitySliders();
+        if (repaint) repaint();
+        if (isShown(offlinePanel)) refreshOffline();
+    }
+
+    function setLang(next) {
+        if (next !== 'sk' && next !== 'en') return;
+        lang = next;
+        store.set('lang', next);
+        applyLang();
+    }
+
+    $('lang-btn').addEventListener('click', e => { e.preventDefault(); setLang(lang === 'sk' ? 'en' : 'sk'); });
+    $('lang-row').addEventListener('click', e => {
+        const btn = e.target.closest && e.target.closest('button[data-lang]');
+        if (btn) setLang(btn.getAttribute('data-lang'));
+    });
+
+    applyLang();
     </script>
 </body>
 </html>

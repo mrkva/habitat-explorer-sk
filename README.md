@@ -11,6 +11,7 @@ Interactive map of Slovak forests and geology. Tap anywhere to identify the habi
 - **Overlays** — tree species, EUNIS habitats, geological map 1:50 000, each with adjustable opacity
 - **Position** — shows where you are and follows you
 - **Installable** — add to the home screen on iOS or Android
+- **Slovak and English** — follows the device language, switch with the SK/EN button
 
 ## Data sources
 
@@ -18,7 +19,7 @@ Interactive map of Slovak forests and geology. Tap anywhere to identify the habi
 |------|----------|----------|
 | Forest stands with age and species: [JPRL 2025](https://data.slovensko.sk/datasety/2896fcca-3332-4d1a-a2bc-fd11c21ac538) + [stand description 2025](https://data.slovensko.sk/datasety/9d34d917-a383-4aa1-845f-cbe4ae92529c), CC BY 4.0 | [Národné lesnícke centrum](https://web.nlcsk.org) | tap info |
 | Forest types, tree species map | [Národné lesnícke centrum](https://web.nlcsk.org) | overlay, tap info |
-| Geological map 1:50 000 | [SGÚDŠ](https://www.geology.sk) | overlay, tap info |
+| Geological map 1:50 000 | [ŠGÚDŠ](https://www.geology.sk) | overlay, tap info |
 | Ecosystem Type Map v3.1 (EUNIS) | [EEA](https://www.eea.europa.eu) | overlay, tap info (online only) |
 | Base map | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, Esri | background |
 
