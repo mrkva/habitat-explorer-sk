@@ -1,5 +1,5 @@
 {
- "version": "e98973055992",
+ "version": "66ca5fa60bf0",
  "built": "2026-12-10",
  "packs": [
   {
@@ -22,6 +22,13 @@
    "bytes": 6221652,
    "head": 133248,
    "hash": "4b8bbeb5dd003dab"
+  },
+  {
+   "id": "chu",
+   "file": "chu.pack",
+   "bytes": 2623228,
+   "head": 46465,
+   "hash": "6e5a84518ac3b9e1"
   },
   {
    "id": "names-en",

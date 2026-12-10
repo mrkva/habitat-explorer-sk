@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="description" content="Interactive map of Slovak forests and geology. Tap to identify habitat types, forest classification, and geological formations.">
+    <meta name="description" content="Interactive map of Slovak forests, geology and nature protection. Tap to see forest type, age and tree species, geology and protected areas.">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -56,38 +56,43 @@
         .opacity-row input[type="range"] { width: 80px; }
         .opacity-row .pct { width: 30px; text-align: right; font-size: 11px; color: #888; }
 
-        .fi { font-size: 14px; max-width: 280px; min-width: 200px; line-height: 1.5; }
-        .fi .section { border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px; }
+        /* The popup is meant to fit a phone screen without scrolling: small
+           type, one line per fact, the source at the right of each heading. */
+        .leaflet-popup-content { margin: 11px 14px 10px; }
+        .fi { font-size: 13px; min-width: 220px; line-height: 1.35; color: #333; }
+        .fi .section { border-top: 1px solid #e5e7eb; padding-top: 6px; margin-top: 6px; }
         .fi .section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-        .fi .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 4px; padding: 0; color: #999; display: flex; align-items: center; gap: 6px; }
+        .fi .section:first-child .section-label { padding-right: 14px; }   /* the close button */
+        .fi .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #999; display: flex; align-items: center; gap: 6px; margin-bottom: 1px; }
+        .fi .section-label .why { font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: #888; }
+        .fi .section-label .src { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; color: #aaa; white-space: nowrap; }
+        .fi .src a { color: #999; text-decoration: none; }
         .fi .busy { width: 9px; height: 9px; border: 2px solid #ddd; border-top-color: #888; border-radius: 50%; animation: spin 0.8s linear infinite; }
-        .fi .eunis-label { font-size: 17px; font-weight: 700; color: #2563eb; margin-bottom: 2px; }
-        .fi .eunis-l1 { font-size: 13px; color: #666; margin-bottom: 6px; }
-        .fi .type-name { font-size: 17px; font-weight: 700; color: #1a5c1a; margin-bottom: 4px; }
-        .fi .hslt-name { font-size: 14px; color: #555; margin-bottom: 4px; }
-        .fi .zone { font-size: 13px; color: #666; margin-bottom: 6px; }
-        .fi .category-tag {
-            display: inline-block; padding: 2px 10px; border-radius: 4px;
-            font-size: 12px; font-weight: 600; color: white; margin: 0 6px 4px 0;
-        }
-        .fi .cat-H { background: #d97706; }
-        .fi .cat-O { background: #059669; }
-        .fi .cat-U { background: #7c3aed; }
-        .fi .area { font-size: 13px; color: #777; }
-        .fi .age { font-size: 15px; font-weight: 700; color: #1a5c1a; margin-top: 6px; }
-        .fi .species { font-size: 13px; color: #444; margin-bottom: 3px; }
+        .fi .type-name { font-size: 15px; font-weight: 700; color: #1a5c1a; line-height: 1.25; }
+        .fi .sub { font-size: 12px; color: #666; }
+        .fi .age { font-weight: 700; color: #1a5c1a; margin-top: 3px; }
+        .fi .asof { font-size: 12px; font-weight: 400; color: #999; }
+        .fi .species { font-size: 12px; color: #444; }
         .fi .storey { font-size: 12px; color: #666; }
-        .fi .asof { font-size: 11px; color: #999; margin: 3px 0 6px; line-height: 1.35; }
-        .fi .geo-name { font-size: 15px; font-weight: 600; color: #8b5e3c; margin: 4px 0 2px; }
-        .fi .geo-age { font-size: 13px; color: #666; margin-bottom: 6px; }
-        .fi .loading { color: #999; font-style: italic; font-size: 13px; }
-        .fi .muted { font-size: 13px; color: #888; }
-        .fi .note { font-size: 11px; color: #92400e; background: #fef3c7; border-radius: 4px; padding: 3px 7px; margin-top: 5px; }
-        .fi .source { font-size: 11px; color: #aaa; margin-top: 4px; }
-        .fi .source a { color: #999; text-decoration: none; }
+        .fi .cat { font-weight: 600; }
+        .fi .cat-H { color: #b45309; }
+        .fi .cat-O { color: #047857; }
+        .fi .cat-U { color: #6d28d9; }
+        .fi .geo-name { font-size: 14px; font-weight: 600; color: #8b5e3c; line-height: 1.25; margin-top: 2px; }
+        .fi .geo-name:first-of-type { margin-top: 0; }
+        .fi .prot-area { font-size: 12px; color: #666; }
+        .fi .prot-area b { font-size: 14px; font-weight: 600; color: #0f766e; }
+        .fi .deg-row { font-size: 12px; color: #666; margin: 1px 0 2px; }
+        .fi .deg { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 600; color: white; margin-right: 6px; }
+        .fi .deg-1 { background: #6b7280; }
+        .fi .deg-2 { background: #0d9488; }
+        .fi .deg-3 { background: #0f766e; }
+        .fi .deg-4 { background: #b45309; }
+        .fi .deg-5 { background: #b91c1c; }
+        .fi .muted { font-size: 12px; color: #888; }
         .fi .coords {
             display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
-            font: inherit; font-size: 12px; color: #888; margin-top: 8px; border-top: 1px solid #eee; padding: 6px 0 0;
+            font: inherit; font-size: 12px; color: #888; margin-top: 6px; border-top: 1px solid #eee; padding: 5px 0 0;
         }
         .fi .coords:active { color: #1a5c1a; }
 
@@ -187,7 +192,7 @@
     </div>
     <button id="update" data-t="update">New version ready &mdash; tap to reload</button>
     <div id="map"></div>
-    <div id="hint" data-t="hint">Tap anywhere to identify habitat, forest &amp; geology</div>
+    <div id="hint" data-t="hint">Tap anywhere to see forest, geology &amp; nature protection</div>
     <div id="net" data-t="net">No connection &mdash; using saved data</div>
     <div id="toast" role="status"></div>
     <div id="help-panel">
@@ -267,15 +272,15 @@
     // ------------------------------------------------------------ language
     //
     // Slovak and English. Interface text lives in T; names that come with the
-    // data (species, land kinds, geological ages, habitat classes) are
-    // translated by the small tables next to where they are shown. Forest type
-    // names and geological descriptions exist only in Slovak and EUNIS level 3
-    // names only in English: those are shown as the source publishes them.
+    // data (species, land kinds, geological ages) are translated by the small
+    // tables next to where they are shown. Forest type names and geological
+    // descriptions exist only in Slovak; their English wording comes from
+    // data/names.en.json. Names of protected areas are proper names.
 
     const T = {
         en: {
             update: 'New version ready — tap to reload',
-            hint: 'Tap anywhere to identify habitat, forest & geology',
+            hint: 'Tap anywhere to see forest, geology & nature protection',
             net: 'No connection — using saved data',
             close: 'Close',
             otherLang: 'Slovensky',
@@ -285,19 +290,15 @@
             opacity: 'Layer opacity',
             opacityOf: name => name + ' opacity',
             noOverlay: 'No overlay is switched on',
-            layer_eunis: 'EUNIS habitats', layer_drev: 'Tree species', layer_geo: 'Geological map 1:50k',
+            layer_drev: 'Tree species', layer_geo: 'Geological map 1:50k',
             satellite: 'Satellite',
             layersNote: 'Tap info is always available',
             locDenied: 'Location access was denied for this app',
             locFail: 'Could not get your position',
 
-            habitat: 'Habitat', forest: 'Forest', geology: 'Geology',
-            loading: 'Loading…',
+            forest: 'Forest', geology: 'Geology', protection: 'Nature protection',
             checking: 'Checking with the server',
-            needsConn: 'Needs a connection',
-            eeaDown: 'EEA service not reachable',
-            source: 'Source',
-            zone: (n, name) => 'Vegetation zone ' + n + ' · ' + name,
+            zone: (n, name) => 'vegetation zone ' + n + ' (' + name + ')',
             zones: [null, 'oak', 'beech-oak', 'oak-beech', 'beech', 'fir-beech', 'spruce-beech-fir', 'spruce', 'dwarf pine'],
             cat_H: 'Commercial forest', cat_O: 'Protective forest', cat_U: 'Special purpose forest',
             stand: 'Stand',
@@ -307,24 +308,33 @@
             tall: h => 'about ' + h + ' m tall',
             storeyAge: n => ', about ' + n + ' y',
             scattered: 'Scattered older trees', older: 'Older storey', younger: 'Younger storey',
-            asof: (year, now) => 'From the ' + year + ' forest plan, age carried forward to ' + now +
-                '. Areas logged or damaged since then are younger.',
-            precision: 'Forest type boundaries are simplified, may be off by up to 200 m.',
-            notSaved: 'Not saved for offline use. Open <b>Offline</b> to save it.',
-            forestErr: 'Forest data not reachable',
-            geoErr: 'Geology data not reachable',
-            nearest: m => 'Nearest mapped area, about ' + m + ' m away.',
-            geoBounds: 'boundaries ±200 m',
+            asof: year => 'from the ' + year + ' plan',
+            typeBounds: 'type ±200 m',
+            geoBounds: '±200 m',
+            nearest: m => 'nearest area, ' + m + ' m away',
+            unreachable: 'not reachable',
+            notSaved: what => what + ': not saved for offline use. Open <b>Offline</b> to save it.',
+            protNone: 'not in a protected area',
+            degree: n => 'Degree ' + n + ' of 5',
+            degreeUnknown: 'degree of protection not given by the source',
+            natura: 'Natura 2000',
+            prot_NP: 'national park', prot_OPNP: 'buffer zone of a national park',
+            prot_CHKO: 'protected landscape area',
+            prot_NPR: 'national nature reserve', prot_PR: 'nature reserve',
+            prot_NPP: 'national nature monument', prot_PP: 'nature monument',
+            prot_CHA: 'protected site', prot_CHKP: 'protected landscape element',
+            prot_OP: 'buffer zone of a protected area',
+            prot_UEV: 'SCI', prot_CHVU: 'SPA',
             outside: 'Outside the mapped area (Slovakia).',
             noData: 'No data at this location.',
             copy: 'Copy coordinates',
             copied: 'Coordinates copied',
 
-            savedMsg: size => '<b>Forest &amp; geology data is saved</b> (' + size + ' MB). Tapping the map works without a connection.',
+            savedMsg: size => '<b>The data for all of Slovakia is saved</b> (' + size + ' MB). Tapping the map works without a connection.',
             newer: 'Newer data is available.',
             updateBtn: size => 'Update saved data (' + size + ' MB)',
             gone: 'The saved data is gone. The system removes it when the device is low on space or the app is deleted from the home screen. Save it again.',
-            savePrompt: 'Save the forest &amp; geology data for all of Slovakia to use tap info without a connection.',
+            savePrompt: 'Save the forest, geology and nature protection data for all of Slovakia to use tap info without a connection.',
             saveBtn: size => 'Save data for offline (' + size + ' MB)',
             noCaches: 'This browser cannot store data for offline use.',
             connect: 'Connect to the internet to save the data.',
@@ -339,36 +349,38 @@
             downloadFailed: 'download failed',
             serverBusy: 'the data on the server is being updated',
             noConn: 'No connection. Try again when online.',
-            confirmClear: 'Delete the saved forest & geology data and all kept map tiles?',
+            confirmClear: 'Delete the saved data and all kept map tiles?',
             cleared: 'Saved data cleared',
             confirmLegacy: 'Delete the map tiles downloaded by the old version of this app? This frees a lot of space, but that map will no longer be available offline.',
             removing: 'Removing…',
 
             help:
                 '<h4>How to use</h4>' +
-                '<p>Tap anywhere on the map to see the habitat, forest type and geology at that point. Tap the coordinates in the result to copy them.</p>' +
+                '<p>Tap anywhere on the map to see the forest type, the age and species of the stand, the geology and the nature protection at that point. Tap the coordinates in the result to copy them.</p>' +
                 '<p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>' +
-                '<p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>' +
+                '<p>The layer button (top right) switches the base map and the overlays: tree species and the geological map.</p>' +
                 '<p>The grey area on the map lies outside Slovakia, where there is no forest or geology data.</p>' +
                 '<h4>Without a connection</h4>' +
-                '<p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 50 MB). After that, tapping the map works anywhere in the country with no signal.</p>' +
-                '<p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m; with a connection the app checks the exact forest type with the forestry server.</p>' +
+                '<p><strong>Save data for offline</strong> in the Offline menu stores the forest, geology and nature protection data for all of Slovakia (about 55 MB). After that, tapping the map works anywhere in the country with no signal.</p>' +
+                '<p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m (the result then says ±200 m next to the source); with a connection the app checks the exact forest type with the forestry server.</p>' +
                 '<p>Map pictures you have already looked at are kept and shown again offline. To prepare for a trip, look at the area once while connected.</p>' +
-                '<p>EUNIS habitat needs a connection.</p>' +
                 '<h4>Forest age</h4>' +
-                '<p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016–2025); the app adds the years since. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>' +
+                '<p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016–2025); the app adds the years since. The result names the plan year. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>' +
+                '<h4>Nature protection</h4>' +
+                '<p>The result names the national park (NP), protected landscape area (CHKO), reserve or other protected area the point lies in, the Natura 2000 sites (SCI = site of Community importance, SPA = special protection area for birds), and the degree of protection: 1 is the general protection that applies across the whole country, 5 is the strictest (no intervention). Parks and landscape areas are divided into zones, so the degree can change within one area.</p>' +
+                '<p>Boundaries are accurate to a few metres, which is less than the error of a phone’s position. The degrees are those published by the State Nature Conservancy (mostly as of 2024) and can lag behind newly declared areas. They are for orientation: what is binding is the regulation that declared the area.</p>' +
                 '<h4>Language</h4>' +
                 '<p>Forest type names and geological descriptions are published only in Slovak. The English wording is this app’s own translation; switch to Slovensky for the official names.</p>' +
                 '<h4>Data sources</h4>' +
-                '<p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>' +
                 '<p><strong>Forest:</strong> NLC SR — stands with age and species (open data 2025, CC BY 4.0), forest types, tree species map</p>' +
                 '<p><strong>Geology:</strong> ŠGÚDŠ — Geological map 1:50 000</p>' +
+                '<p><strong>Nature protection:</strong> ŠOP SR — protected areas, Natura 2000 sites and degrees of protection (open data, CC BY 4.0)</p>' +
                 '<p><strong>Base map:</strong> © OpenStreetMap contributors; satellite © Esri</p>'
         },
 
         sk: {
             update: 'Nová verzia je pripravená — ťuknutím ju načítate',
-            hint: 'Ťuknite na mapu a zistíte biotop, les a geológiu',
+            hint: 'Ťuknite na mapu a zistíte les, geológiu a ochranu prírody',
             net: 'Bez pripojenia — používam uložené údaje',
             close: 'Zavrieť',
             otherLang: 'English',
@@ -378,19 +390,15 @@
             opacity: 'Priehľadnosť vrstiev',
             opacityOf: name => 'Priehľadnosť: ' + name,
             noOverlay: 'Nie je zapnutá žiadna vrstva',
-            layer_eunis: 'Biotopy EUNIS', layer_drev: 'Dreviny', layer_geo: 'Geologická mapa 1:50 000',
+            layer_drev: 'Dreviny', layer_geo: 'Geologická mapa 1:50 000',
             satellite: 'Satelit',
             layersNote: 'Údaje po ťuknutí sú dostupné vždy',
             locDenied: 'Prístup k polohe je pre túto aplikáciu zakázaný',
             locFail: 'Polohu sa nepodarilo zistiť',
 
-            habitat: 'Biotop', forest: 'Les', geology: 'Geológia',
-            loading: 'Načítavam…',
+            forest: 'Les', geology: 'Geológia', protection: 'Ochrana prírody',
             checking: 'Overujem na serveri',
-            needsConn: 'Vyžaduje pripojenie',
-            eeaDown: 'Služba EEA je nedostupná',
-            source: 'Zdroj',
-            zone: (n, name) => 'Vegetačný stupeň ' + n + ' · ' + name,
+            zone: (n, name) => n + '. vegetačný stupeň (' + name + ')',
             zones: [null, 'dubový', 'bukovo-dubový', 'dubovo-bukový', 'bukový', 'jedľovo-bukový',
                 'smrekovo-bukovo-jedľový', 'smrekový', 'kosodrevinový'],
             cat_H: 'Hospodársky les', cat_O: 'Ochranný les', cat_U: 'Les osobitného určenia',
@@ -401,24 +409,33 @@
             tall: h => 'výška asi ' + h + ' m',
             storeyAge: n => ', asi ' + n + ' r.',
             scattered: 'Roztrúsené staršie stromy', older: 'Staršia etáž', younger: 'Mladšia etáž',
-            asof: (year, now) => 'Podľa programu starostlivosti o lesy z roku ' + year + ', vek prepočítaný na rok ' + now +
-                '. Plochy odvtedy vyťažené alebo poškodené sú mladšie.',
-            precision: 'Hranice lesných typov sú zjednodušené, môžu sa líšiť až o 200 m.',
-            notSaved: 'Nie je uložené na použitie offline. Uložíte to v ponuke <b>Offline</b>.',
-            forestErr: 'Údaje o lese sú nedostupné',
-            geoErr: 'Geologické údaje sú nedostupné',
-            nearest: m => 'Najbližšia zmapovaná plocha, asi ' + m + ' m odtiaľto.',
-            geoBounds: 'hranice ±200 m',
+            asof: year => 'podľa plánu z r. ' + year,
+            typeBounds: 'typ ±200 m',
+            geoBounds: '±200 m',
+            nearest: m => 'najbližšia plocha, ' + m + ' m odtiaľto',
+            unreachable: 'nedostupné',
+            notSaved: what => what + ': nie je uložené na použitie offline. Uložíte to v ponuke <b>Offline</b>.',
+            protNone: 'mimo chránených území',
+            degree: n => n + '. stupeň ochrany',
+            degreeUnknown: 'stupeň ochrany zdroj neuvádza',
+            natura: 'Natura 2000',
+            prot_NP: 'národný park', prot_OPNP: 'ochranné pásmo národného parku',
+            prot_CHKO: 'chránená krajinná oblasť',
+            prot_NPR: 'národná prírodná rezervácia', prot_PR: 'prírodná rezervácia',
+            prot_NPP: 'národná prírodná pamiatka', prot_PP: 'prírodná pamiatka',
+            prot_CHA: 'chránený areál', prot_CHKP: 'chránený krajinný prvok',
+            prot_OP: 'ochranné pásmo chráneného územia',
+            prot_UEV: 'ÚEV', prot_CHVU: 'CHVÚ',
             outside: 'Mimo zmapovaného územia (Slovensko).',
             noData: 'Na tomto mieste nie sú žiadne údaje.',
             copy: 'Kopírovať súradnice',
             copied: 'Súradnice skopírované',
 
-            savedMsg: size => '<b>Údaje o lese a geológii sú uložené</b> (' + size + ' MB). Ťuknutie na mapu funguje aj bez pripojenia.',
+            savedMsg: size => '<b>Údaje pre celé Slovensko sú uložené</b> (' + size + ' MB). Ťuknutie na mapu funguje aj bez pripojenia.',
             newer: 'K dispozícii sú novšie údaje.',
             updateBtn: size => 'Aktualizovať uložené údaje (' + size + ' MB)',
             gone: 'Uložené údaje zmizli. Systém ich odstráni, keď má zariadenie málo miesta alebo keď aplikáciu odstránite z plochy. Uložte ich znova.',
-            savePrompt: 'Uložte si údaje o lese a geológii pre celé Slovensko, aby ťuknutie na mapu fungovalo aj bez pripojenia.',
+            savePrompt: 'Uložte si údaje o lese, geológii a ochrane prírody pre celé Slovensko, aby ťuknutie na mapu fungovalo aj bez pripojenia.',
             saveBtn: size => 'Uložiť údaje na použitie offline (' + size + ' MB)',
             noCaches: 'Tento prehliadač nedokáže ukladať údaje na použitie offline.',
             connect: 'Na uloženie údajov sa pripojte k internetu.',
@@ -433,30 +450,30 @@
             downloadFailed: 'sťahovanie zlyhalo',
             serverBusy: 'údaje na serveri sa práve aktualizujú',
             noConn: 'Bez pripojenia. Skúste to znova, keď budete online.',
-            confirmClear: 'Vymazať uložené údaje o lese a geológii a všetky uchované mapové dlaždice?',
+            confirmClear: 'Vymazať uložené údaje a všetky uchované mapové dlaždice?',
             cleared: 'Uložené údaje vymazané',
             confirmLegacy: 'Vymazať mapové dlaždice stiahnuté starou verziou aplikácie? Uvoľní sa veľa miesta, ale táto mapa už nebude dostupná offline.',
             removing: 'Odstraňujem…',
 
             help:
                 '<h4>Ako to funguje</h4>' +
-                '<p>Ťuknite kdekoľvek na mapu a zobrazí sa biotop, lesný typ a geológia daného miesta. Ťuknutím na súradnice vo výsledku ich skopírujete.</p>' +
+                '<p>Ťuknite kdekoľvek na mapu a zobrazí sa lesný typ, vek a dreviny porastu, geológia a ochrana prírody daného miesta. Ťuknutím na súradnice vo výsledku ich skopírujete.</p>' +
                 '<p>Tlačidlo so šípkou ukáže vašu polohu a drží mapu vycentrovanú na vás, kým ju neposuniete. Ďalším ťuknutím sledovanie vypnete.</p>' +
-                '<p>Tlačidlo vrstiev (vpravo hore) prepína podkladovú mapu a vrstvy: dreviny, biotopy EUNIS a geologickú mapu.</p>' +
+                '<p>Tlačidlo vrstiev (vpravo hore) prepína podkladovú mapu a vrstvy: dreviny a geologickú mapu.</p>' +
                 '<p>Sivá plocha na mape je územie mimo Slovenska, kde údaje o lese a geológii nie sú.</p>' +
                 '<h4>Bez pripojenia</h4>' +
-                '<p><strong>Uložiť údaje na použitie offline</strong> v ponuke Offline uloží údaje o lese a geológii pre celé Slovensko (asi 50 MB). Potom ťuknutie na mapu funguje kdekoľvek v krajine aj bez signálu.</p>' +
-                '<p>Hranice porastov sú presné asi na 10 m. Hranice lesných typov a geológie sú zjednodušené a môžu sa líšiť až o 200 m; s pripojením si aplikácia overí presný lesný typ na serveri NLC.</p>' +
+                '<p><strong>Uložiť údaje na použitie offline</strong> v ponuke Offline uloží údaje o lese, geológii a ochrane prírody pre celé Slovensko (asi 55 MB). Potom ťuknutie na mapu funguje kdekoľvek v krajine aj bez signálu.</p>' +
+                '<p>Hranice porastov sú presné asi na 10 m. Hranice lesných typov a geológie sú zjednodušené a môžu sa líšiť až o 200 m (vo výsledku je vtedy pri zdroji údaj ±200 m); s pripojením si aplikácia overí presný lesný typ na serveri NLC.</p>' +
                 '<p>Mapové dlaždice, ktoré ste si už pozreli, zostávajú uložené a zobrazia sa aj offline. Pred cestou si oblasť raz pozrite s pripojením.</p>' +
-                '<p>Biotop EUNIS vyžaduje pripojenie.</p>' +
                 '<h4>Vek lesa</h4>' +
-                '<p>Vek a dreviny pochádzajú z programov starostlivosti o lesy, ktoré zverejňuje NLC. Program opisuje porast v roku, keď začal platiť (2016–2025); aplikácia pripočíta roky, ktoré odvtedy uplynuli. Porast, ktorý bol po začiatku platnosti programu vyťažený alebo ho poškodil vietor či lykožrút, bude stále ukazovať pôvodný vek.</p>' +
-                '<h4>Jazyk</h4>' +
-                '<p>Podrobné názvy biotopov EUNIS (úroveň 3) sú dostupné len v angličtine a zobrazujú sa tak, ako ich zverejňuje EEA.</p>' +
+                '<p>Vek a dreviny pochádzajú z programov starostlivosti o lesy, ktoré zverejňuje NLC. Program opisuje porast v roku, keď začal platiť (2016–2025); aplikácia pripočíta roky, ktoré odvtedy uplynuli. Vo výsledku je uvedený rok programu. Porast, ktorý bol po začiatku platnosti programu vyťažený alebo ho poškodil vietor či lykožrút, bude stále ukazovať pôvodný vek.</p>' +
+                '<h4>Ochrana prírody</h4>' +
+                '<p>Výsledok uvádza národný park (NP), chránenú krajinnú oblasť (CHKO), rezerváciu alebo iné chránené územie, v ktorom bod leží, územia sústavy Natura 2000 (ÚEV = územie európskeho významu, CHVÚ = chránené vtáčie územie) a stupeň ochrany: 1 je všeobecná ochrana platná na celom území štátu, 5 je najprísnejší (bezzásahový). Parky a chránené krajinné oblasti sa členia na zóny, takže stupeň sa môže meniť aj v rámci jedného územia.</p>' +
+                '<p>Hranice sú presné na niekoľko metrov, čo je menej ako chyba polohy v telefóne. Stupne ochrany sú tie, ktoré zverejňuje Štátna ochrana prírody SR (prevažne stav z roku 2024), a za novovyhlásenými územiami môžu zaostávať. Slúžia na orientáciu: záväzný je predpis, ktorým bolo územie vyhlásené.</p>' +
                 '<h4>Zdroje údajov</h4>' +
-                '<p><strong>Biotop:</strong> EEA Ecosystem Type Map v3.1 (EUNIS úroveň 2 a 3)</p>' +
                 '<p><strong>Les:</strong> NLC SR — porasty s vekom a drevinami (otvorené údaje 2025, CC BY 4.0), lesné typy, mapa drevín</p>' +
                 '<p><strong>Geológia:</strong> ŠGÚDŠ — Geologická mapa 1:50 000</p>' +
+                '<p><strong>Ochrana prírody:</strong> ŠOP SR — chránené územia, územia Natura 2000 a stupne ochrany (otvorené údaje, CC BY 4.0)</p>' +
                 '<p><strong>Podkladová mapa:</strong> © prispievatelia OpenStreetMap; satelit © Esri</p>'
         }
     };
@@ -544,7 +561,6 @@
 
     const nlcAttr = '&copy; <a href="https://web.nlcsk.org">NLC</a>';
     const geoAttr = '&copy; <a href="https://www.geology.sk">&Scaron;G&Uacute;D&Scaron;</a>';
-    const eeaAttr = '&copy; <a href="https://www.eea.europa.eu">EEA</a>';
 
     // ------------------------------------------------------------ data packs
     //
@@ -790,8 +806,6 @@
     // ------------------------------------------------------------ layers
 
     const layers = [
-        { id: 'eunis',
-          layer: wms('https://bio.discomap.eea.europa.eu/arcgis/services/Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/WMSServer', eeaAttr, { layers: '0' }), on: false },
         { id: 'drev',
           layer: wms('https://gis.nlcsk.org/arcgis/services/Inspire/DrevinoveZlozenie/MapServer/WmsServer', nlcAttr, { layers: '0' }), on: true },
         { id: 'geo',
@@ -845,6 +859,7 @@
     // polygon covering the world with the country cut out, drawn above the map
     // pictures and below the position dot. The outline comes from
     // lib/sk-border.js; without it the map simply has no mask.
+    let skRing = null;
     (function () {
         const text = window.SK_BORDER;
         if (!text) return;
@@ -857,6 +872,7 @@
         };
         while (i < text.length) { lat += next(); lng += next(); ring.push([lat / 1e5, lng / 1e5]); }
         if (ring.length < 100) return;
+        skRing = ring;
         map.createPane('mask').style.zIndex = 350;
         map.getPane('mask').style.pointerEvents = 'none';
         L.polygon([[[-89, -540], [89, -540], [89, 540], [-89, 540]], ring], {
@@ -865,6 +881,17 @@
             fillColor: '#6b7280', fillOpacity: 0.5, smoothFactor: 1.5
         }).addTo(map);
     })();
+
+    // true / false, or null when the outline is not available
+    function inSlovakia(ll) {
+        if (!skRing) return null;
+        let inside = false;
+        for (let i = 0, n = skRing.length, j = n - 1; i < n; j = i++) {
+            const a = skRing[i], b = skRing[j];
+            if ((a[0] > ll.lat) !== (b[0] > ll.lat) && ll.lng < (b[1] - a[1]) * (ll.lat - a[0]) / (b[0] - a[0]) + a[1]) inside = !inside;
+        }
+        return inside;
+    }
 
     let viewTimer;
     map.on('moveend', () => {
@@ -1020,13 +1047,10 @@
 
     // ------------------------------------------------------------ identify
 
-    const EEA = 'https://bio.discomap.eea.europa.eu/arcgis/rest/services/';
     const LIVE = {
-        eunis:   { url: EEA + 'Ecosystem/EcosystemTypeMap_v3_1_Terrestrial/MapServer/identify', layers: 'all:0' },
         jprl:    { url: 'https://gis.nlcsk.org/arcgis/rest/services/MPRV/JPRL_ZBGIS/MapServer/identify' },
         lestypy: { url: 'https://gis.nlcsk.org/arcgis/rest/services/Inspire/LesneTypy/MapServer/identify' }
     };
-    const EUNIS_MOSAICS = ['Forest', 'Grassland', 'Heathlands'].map(n => EEA + 'EUNIS/Mosaic_' + n + '/ImageServer/identify');
 
     // The servers measure "tolerance" in screen pixels of the described map.
     // Describe a tiny map around the point (1 px = about 1 m) so the answer
@@ -1120,37 +1144,49 @@
             pack: 'geo', live: null,
             fromPack: a => ({ popis: a.popis, utvar: a.utvar, vek: a.vek, suv: a.suv }),
             valid: d => d.popis !== null
+        },
+        // Protected areas (c = category, n = name) and,
+        // as separate polygons, the degree of protection (d).
+        prot: {
+            pack: 'chu', live: null,
+            fromPack: a => ({ c: a.c, n: a.n, d: a.d }),
+            valid: d => d.d !== null || d.n !== null
         }
     };
+
+    // Categories of protected areas in the order they are listed
+    const PROT_ORDER = ['NP', 'OPNP', 'CHKO', 'NPR', 'PR', 'NPP', 'PP', 'CHA', 'CHKP', 'OP', 'UEV', 'CHVU'];
+    const NATURA = { UEV: 1, CHVU: 1 };
+
+    function protectionHtml(items) {
+        const rank = c => { const i = PROT_ORDER.indexOf(c); return i < 0 ? PROT_ORDER.length : i; };
+        const seen = {};
+        const areas = items.filter(a => a.n !== null && !seen[a.c + '|' + a.n] && (seen[a.c + '|' + a.n] = true))
+            .sort((a, b) => rank(a.c) - rank(b.c) || a.n.localeCompare(b.n, 'sk'));
+        const kind = a => PROT_ORDER.indexOf(a.c) < 0 ? a.c : t('prot_' + a.c);
+        const national = areas.filter(a => !NATURA[a.c]), natura = areas.filter(a => NATURA[a.c]);
+        let degree = 0;
+        items.forEach(a => { if (a.d !== null && a.d > degree) degree = a.d; });
+
+        // No degree polygon means the general 1st degree, unless the point is
+        // in a nationally protected area: there the source simply has a gap.
+        let body = '';
+        if (degree || !national.length) {
+            const d = Math.min(5, degree || 1);
+            body += '<div class="deg-row"><span class="deg deg-' + d + '">' + esc(t('degree', d)) + '</span> ' +
+                (areas.length ? '' : esc(t('protNone'))) + '</div>';
+        }
+        national.forEach(a => { body += '<div class="prot-area"><b>' + esc(a.n) + '</b> ' + esc(kind(a)) + '</div>'; });
+        if (natura.length) {
+            body += '<div class="sub">' + esc(t('natura') + ': ' + natura.map(a => a.n + ' (' + kind(a) + ')').join(', ')) + '</div>';
+        }
+        if (!degree && national.length) body += '<div class="muted">' + esc(t('degreeUnknown')) + '</div>';
+        return body;
+    }
 
     function shape(def, convert, attrList, approx) {
         const items = attrList.map(convert).filter(def.valid);
         return items.length ? { state: 'ok', items: items, approx: approx || 0 } : { state: 'none' };
-    }
-
-    function queryEunis(ll) {
-        const geom = encodeURIComponent(JSON.stringify({ x: ll.lng, y: ll.lat, spatialReference: { wkid: 4326 } }));
-        const params = '?geometry=' + geom + '&geometryType=esriGeometryPoint&returnGeometry=false&returnCatalogItems=true&f=json';
-
-        const level2 = fetchJson(identifyUrl(LIVE.eunis, ll)).then(j => {
-            const r = j.results && j.results[0];
-            return r ? pick(r.attributes, ['Raster.Label', 'Label']) : null;
-        });
-        const level3 = Promise.all(EUNIS_MOSAICS.map(u => fetchJson(u + params).catch(() => null))).then(all => {
-            let best = null;
-            all.forEach(d => {
-                const values = d && d.properties && d.properties.Values;
-                const items = d && d.catalogItems && d.catalogItems.features;
-                if (!values || !items) return;
-                for (let i = 0; i < values.length && i < items.length; i++) {
-                    const score = parseFloat(values[i]), a = items[i].attributes || {};
-                    if (isNaN(score) || !a.Suit || !a.Name_) continue;
-                    if (!best || score > best.score) best = { score: score, code: String(a.Suit), name: String(a.Name_) };
-                }
-            });
-            return best;
-        });
-        return Promise.all([level2, level3.catch(() => null)]).then(r => ({ label: r[0], l3: r[1] }));
     }
 
     // English names of forest types and geological units: one table, Slovak
@@ -1269,44 +1305,19 @@
         return age.replace(/resp\./g, 'resp').replace(/[A-Za-zÀ-ž]+/g, w => GEO_WORD_EN[w.toLowerCase()] || w);
     }
 
-    // EUNIS level 2 classes of the EEA map arrive as "G1 - Broadleaved
-    // deciduous woodland"; Slovak names by class code.
-    const EUNIS_SK = {
-        C1: 'Stojaté povrchové vody', C2: 'Tečúce povrchové vody', C3: 'Pobrežná zóna vnútrozemských vôd',
-        D1: 'Vrchoviská', D2: 'Údolné a prechodné rašeliniská, chudobné slatiny',
-        D4: 'Bázické slatiny a vápnité prameniská', D5: 'Porasty ostríc a trste',
-        E1: 'Suché trávne porasty', E2: 'Mezofilné trávne porasty', E3: 'Sezónne vlhké a mokré trávne porasty',
-        E4: 'Alpínske a subalpínske trávne porasty', E5: 'Lesné lemy, rúbaniská a vysokobylinné porasty',
-        E6: 'Vnútrozemské slané stepi', E7: 'Riedko zalesnené trávne porasty',
-        F2: 'Arktické, alpínske a subalpínske kroviny', F3: 'Kroviny mierneho pásma a stredomorských hôr',
-        F4: 'Vresoviská mierneho pásma', F9: 'Brehové a slatinné kroviny', FA: 'Živé ploty', FB: 'Krovinové plantáže',
-        G1: 'Listnaté opadavé lesy', G2: 'Listnaté vždyzelené lesy', G3: 'Ihličnaté lesy',
-        G4: 'Zmiešané listnaté a ihličnaté lesy',
-        G5: 'Stromoradia, malé umelé lesíky, čerstvé rúbane, mladiny a výmladkové lesy',
-        H2: 'Sutiny', H3: 'Vnútrozemské skalné steny, plošiny a výchozy',
-        H5: 'Vnútrozemské biotopy s veľmi riedkou alebo žiadnou vegetáciou',
-        I1: 'Orná pôda a zeleninové záhrady', I2: 'Obrábané plochy záhrad a parkov',
-        J1: 'Zástavba miest a obcí', J2: 'Riedka zástavba', J3: 'Ťažobné areály',
-        J4: 'Dopravné siete a iné spevnené plochy', J5: 'Umelé vodné plochy a súvisiace stavby', J6: 'Skládky odpadu'
-    };
-    function eunisLabel(label) {
-        const m = lang === 'sk' && /^([A-Z][0-9A-Z])\s*-\s/.exec(label);
-        return m && EUNIS_SK[m[1]] ? m[1] + ' - ' + EUNIS_SK[m[1]] : label;
-    }
-
     // Age and species per storey. Ages are from the year the stand's forest
     // management plan started and are carried forward to the current year.
     function storeysHtml(stand) {
         const list = stand.storeys.filter(s => s.age !== null || s.sp.length);
         if (!list.length) return '';
-        const now = new Date().getFullYear();
-        const grown = stand.year ? Math.max(0, now - stand.year) : 0;
+        const grown = stand.year ? Math.max(0, new Date().getFullYear() - stand.year) : 0;
         const main = list[0];
         let html = '';
         if (!main.sp.length && !main.age) {
             html += '<div class="age">' + esc(t('noTrees', stand.year)) + '</div>';
         } else {
-            html += '<div class="age">' + esc(main.age === null ? t('ageUnknown') : t('age', main.age + grown)) + '</div>';
+            html += '<div class="age">' + esc(main.age === null ? t('ageUnknown') : t('age', main.age + grown)) +
+                (stand.year ? ' <span class="asof">&middot; ' + esc(t('asof', stand.year)) + '</span>' : '') + '</div>';
             // Height is from the plan year too; young stands outgrow it quickly, so
             // it is only shown where a few years make little difference.
             const tall = main.h && main.age >= 40 ? ' &middot; ' + esc(t('tall', main.h)) : '';
@@ -1317,7 +1328,6 @@
             html += '<div class="storey">' + esc(label + (s.age === null ? '' : t('storeyAge', s.age + grown))) +
                 (s.sp.length ? ': ' + speciesText(s.sp) : '') + '</div>';
         });
-        if (stand.year) html += '<div class="asof">' + esc(t('asof', stand.year, now)) + '</div>';
         return html;
     }
 
@@ -1331,45 +1341,29 @@
         return null;
     }
 
-    function section(label, body, busy) {
-        return '<div class="section"><div class="section-label">' + esc(label) +
-            (busy ? '<span class="busy" title="' + esc(t('checking')) + '"></span>' : '') + '</div>' + body + '</div>';
+    // One block of the popup: a small heading with the data source at its
+    // right edge, then the facts. Without a body it is a single line.
+    //   opts.busy  spinner: still asking
+    //   opts.why   short remark after the heading
+    //   opts.src   HTML for the right edge (source link)
+    function section(label, body, opts) {
+        opts = opts || {};
+        return '<div class="section"><div class="section-label"><span>' + esc(label) + '</span>' +
+            (opts.busy ? '<span class="busy" title="' + esc(t('checking')) + '"></span>' : '') +
+            (opts.why ? '<span class="why">' + esc(opts.why) + '</span>' : '') +
+            (opts.src ? '<span class="src">' + opts.src + '</span>' : '') + '</div>' + (body || '') + '</div>';
     }
-
-    function precisionNote(slots) {
-        // Only for answers that came from the simplified pack and are final.
-        const fromPack = slots.filter(s => !s.busy && settled(s) === s.pack && s.pack && s.pack.state === 'ok');
-        if (!fromPack.length) return '';
-        return '<div class="note">' + esc(t('precision')) + '</div>';
+    function srcLink(url, name, extra) {
+        return '<a href="' + url + '" target="_blank" rel="noopener">' + name + '</a>' + (extra ? ' &middot; ' + esc(extra) : '');
     }
 
     function render(st) {
         let html = '', any = false, pending = false;
-        const offlineMsg = '<div class="muted">' + t('notSaved') + '</div>';
-        const loading = '<div class="loading">' + esc(t('loading')) + '</div>';
-        const muted = key => '<div class="muted">' + esc(t(key)) + '</div>';
-        const source = (url, name, extra) => '<div class="source">' + esc(t('source')) + ': <a href="' + url +
-            '" target="_blank" rel="noopener">' + name + '</a>' + (extra ? ' &middot; ' + esc(extra) : '') + '</div>';
-
-        // Habitat
-        const e = st.eunis;
-        if (e.state === 'load') { pending = true; html += section(t('habitat'), loading); }
-        else if (e.state === 'offline') html += section(t('habitat'), muted('needsConn'));
-        else if (e.state === 'err') html += section(t('habitat'), muted('eeaDown'));
-        else if (e.state === 'ok') {
-            any = true;
-            let body = '';
-            if (e.label) {
-                body += '<div class="eunis-label">' + esc(eunisLabel(e.label)) + '</div>';
-                // Level 3 only when it refines the same level 1 category
-                if (e.l3 && e.label.charAt(0) === e.l3.code.charAt(0)) {
-                    body += '<div class="eunis-l1">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
-                }
-            } else {
-                body += '<div class="eunis-label">' + esc(e.l3.code + ' - ' + e.l3.name) + '</div>';
-            }
-            html += section(t('habitat'), body + source('https://www.eea.europa.eu', 'EEA'));
-        }
+        const unsaved = [];     // offline, and this part of the data is not saved
+        const failed = (label) => {
+            if (isOnline()) html += section(label, '', { why: t('unreachable') });
+            else unsaved.push(label);
+        };
 
         // Forest
         const stand = settled(st.stand), type = settled(st.type);
@@ -1380,27 +1374,30 @@
             let body = '';
             if (type && type.state === 'ok') {
                 const ty = type.items[0], zone = t('zones')[ty.lvs];
-                if (ty.lt) body += '<div class="type-name">' + esc(named(ty.lt)) + '</div>';
-                if (ty.hslt) body += '<div class="hslt-name">' + esc(named(ty.hslt)) + '</div>';
-                if (zone) body += '<div class="zone">' + esc(t('zone', ty.lvs, zone)) + '</div>';
+                const group = ty.hslt ? named(ty.hslt) : null, name = ty.lt ? named(ty.lt) : group;
+                if (name) body += '<div class="type-name">' + esc(name) + '</div>';
+                const sub = [group && group.toLowerCase() !== name.toLowerCase() ? group : null,
+                    zone ? t('zone', ty.lvs, zone) : null].filter(Boolean);
+                if (sub.length) body += '<div class="sub">' + esc(sub.join(' · ')) + '</div>';
             }
             if (stand && stand.state === 'ok') {
                 const s = stand.items[0], cat = /^[HOU]$/.test(s.kl || '') ? s.kl : null;
                 body += storeysHtml(s);
-                body += '<div>';
-                if (cat) body += '<span class="category-tag cat-' + cat + '">' + esc(t('cat_' + cat)) + '</span>';
-                const what = esc(s.kind ? kindName(s.kind) : t('stand')) + (s.no ? ' ' + esc(s.no) : '');
-                body += '<span class="area">' + what + (s.ha !== null ? ' &middot; ' + dec(s.ha, 2) + ' ha' : '') + '</span>';
-                body += '</div>';
+                const bits = [];
+                if (cat) bits.push('<span class="cat cat-' + cat + '">' + esc(t('cat_' + cat)) + '</span>');
+                bits.push(esc(s.kind ? kindName(s.kind) : t('stand')) + (s.no ? ' ' + esc(s.no) : ''));
+                if (s.ha !== null) bits.push(dec(s.ha, 2) + ' ha');
+                body += '<div class="sub">' + bits.join(' &middot; ') + '</div>';
             }
-            body += precisionNote([st.type]);
-            body += source('https://web.nlcsk.org', 'NLC SR');
-            html += section(t('forest'), body, forestBusy);
+            // The type came from the simplified pack and that answer is final
+            const simplified = !st.type.busy && st.type.pack && st.type.pack.state === 'ok' && type === st.type.pack;
+            html += section(t('forest'), body,
+                { busy: forestBusy, src: srcLink('https://web.nlcsk.org', 'NLC SR', simplified ? t('typeBounds') : '') });
         } else if (!stand || !type) {
             pending = true;
-            html += section(t('forest'), loading);
+            html += section(t('forest'), '', { busy: true });
         } else if (stand.state === 'err' && type.state === 'err') {
-            html += section(t('forest'), isOnline() ? muted('forestErr') : offlineMsg);
+            failed(t('forest'));
         }
 
         // Geology
@@ -1413,22 +1410,36 @@
                 if (seen[g.popis]) return;
                 seen[g.popis] = true;
                 body += '<div class="geo-name">' + esc(named(g.popis)) + '</div>';
-                const details = [g.utvar && geoUnit(g.utvar), g.vek && geoAge(g.vek), g.suv && named(g.suv)].filter(Boolean);
-                if (details.length) body += '<div class="geo-age">' + esc(details.join(' · ')) + '</div>';
+                const details = [g.utvar && geoUnit(g.utvar), g.vek && geoAge(g.vek), g.suv && named(g.suv),
+                    geo.approx && t('nearest', geo.approx)].filter(Boolean);
+                if (details.length) body += '<div class="sub">' + esc(details.join(' · ')) + '</div>';
             });
-            if (geo.approx) body += '<div class="note">' + esc(t('nearest', geo.approx)) + '</div>';
-            body += source('https://www.geology.sk', 'ŠGÚDŠ', t('geoBounds'));
-            html += section(t('geology'), body, st.geo.busy);
+            html += section(t('geology'), body,
+                { busy: st.geo.busy, src: srcLink('https://www.geology.sk', 'ŠGÚDŠ', t('geoBounds')) });
         } else if (!geo) {
             pending = true;
-            html += section(t('geology'), loading);
+            html += section(t('geology'), '', { busy: true });
         } else if (geo.state === 'err') {
-            html += section(t('geology'), isOnline() ? muted('geoErr') : offlineMsg);
+            failed(t('geology'));
         }
 
-        if (!any && !pending && html === '') {
+        // Nature protection. "Nothing here" is an answer too (1st degree), but
+        // only inside Slovakia: the data grid reaches across the border.
+        const prot = settled(st.prot);
+        if (prot && (prot.state === 'ok' || (prot.state === 'none' && inSlovakia(st.ll)))) {
+            any = true;
+            html += section(t('protection'), protectionHtml(prot.items || []), { src: srcLink('https://www.sopsr.sk', 'ŠOP SR') });
+        } else if (!prot) {
+            pending = true;
+            html += section(t('protection'), '', { busy: true });
+        } else if (prot.state === 'err') {
+            failed(t('protection'));
+        }
+
+        if (unsaved.length) html += '<div class="section muted">' + t('notSaved', esc(unsaved.join(', '))) + '</div>';
+        else if (!any && !pending) {
             const outside = [st.stand, st.type, st.geo].every(s => s.pack && s.pack.state === 'outside');
-            html = '<p class="muted">' + esc(t(outside ? 'outside' : 'noData')) + '</p>';
+            html += '<div class="section muted">' + esc(t(outside ? 'outside' : 'noData')) + '</div>';
         }
 
         const coords = st.ll.lat.toFixed(7) + 'N, ' + st.ll.lng.toFixed(7) + 'E';
@@ -1444,10 +1455,14 @@
         const online = isOnline();
         const st = {
             ll: ll,
-            eunis: { state: online ? 'load' : 'offline' },
-            stand: { busy: online }, type: { busy: online }, geo: { busy: online }
+            stand: { busy: online }, type: { busy: online }, geo: { busy: online }, prot: { busy: online }
         };
-        const popup = L.popup({ maxWidth: 300, maxHeight: Math.max(220, Math.min(420, window.innerHeight - 160)), autoPanPaddingTopLeft: [50, 10] })
+        // Kept clear of the buttons, which are drawn above popups: the column
+        // on the left (50 px) and the layer button in the top right (62 px).
+        const popup = L.popup({
+            maxWidth: Math.max(240, Math.min(340, window.innerWidth - 86)),
+            maxHeight: Math.max(220, Math.min(560, window.innerHeight - 150)), autoPanPaddingTopLeft: [50, 62]
+        })
             .setLatLng(ll).setContent(render(st)).openOn(map);
         const paint = () => { if (tap === tapCount && popup.isOpen()) popup.setContent(render(st)); };
         repaint = paint;
@@ -1472,12 +1487,6 @@
             if (canLive && !def.liveIsFallback) askLive();
         });
 
-        if (online) {
-            queryEunis(ll)
-                .then(r => { st.eunis = r.label || r.l3 ? { state: 'ok', label: r.label, l3: r.l3 } : { state: 'none' }; })
-                .catch(() => { st.eunis = { state: 'err' }; })
-                .then(paint);
-        }
     }
 
     map.on('click', e => {
