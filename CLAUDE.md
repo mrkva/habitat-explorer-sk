@@ -14,13 +14,17 @@ Deployed via GitHub Pages from the `main` branch (no build step, `.nojekyll`).
 index.html            — Entire app (HTML + CSS + JS inline)
 sw.js                 — Service worker (app shell + map tile caching)
 lib/leaflet/          — Leaflet 1.9.4, vendored (no CDN at runtime)
+lib/sk-border.js      — Outline of Slovakia for the grey mask (generated, do not edit)
 data/*.pack           — Binary data packs read by the app (stands, lestypy, geo)
-data/packs.json       — Pack manifest (file, bytes, hash, version)
+data/names.en.json    — English names of forest types and geological units (hand-maintained, Slovak -> English)
+data/packs.json       — Manifest of the packs and the names file (file, bytes, hash, version)
 data/{src}/12/x/y.json— Raw GeoJSON tiles (lestypy, geo), input of build_packs.py only; data/jprl/ is unused legacy
 scripts/hxpack.py         — Pack format writer + manifest update (shared)
 scripts/build_stands.py   — Builds data/stands.pack from NLC open data (age, species, 8 m geometry)
 scripts/generate_tiles.py — Downloads the raw lestypy/geo tiles from the ArcGIS servers
 scripts/build_packs.py    — Builds lestypy.pack and geo.pack from the raw tiles
+scripts/check_names.py    — Reports pack names missing from names.en.json, lists the file in the manifest
+scripts/build_border.py   — Builds lib/sk-border.js from NLC forest regions (needs shapely, pyproj)
 .github/workflows/refresh-data.yml — Yearly/manual: generate tiles, build packs, commit
 manifest.json, icon-*.png — PWA manifest and icons
 ```
@@ -31,6 +35,7 @@ manifest.json, icon-*.png — PWA manifest and icons
 - **Branch:** `main` only; the live site deploys from it.
 - **After changing `index.html` only:** nothing else to do. The service worker serves the cached page, refetches it in the background and shows "New version ready — tap to reload" when it differs.
 - **After changing `sw.js` or files in `lib/`:** bump `VERSION` in `sw.js`.
+- **After editing `data/names.en.json`:** run `python3 scripts/check_names.py` (updates its hash in `packs.json`) and commit both.
 - **After changing data:** run `python3 scripts/build_packs.py` (types, geology) or `python3 scripts/build_stands.py --download DIR` (stands; needs `pip install numpy shapely pyproj`, downloads ~470 MB) and commit the packs + `packs.json`. No version bump needed (packs are addressed by content hash).
 - **Stands data is yearly:** NLC publishes a new dataset per year under a new catalogue id. Update `DATASETS` in `build_stands.py`. Files sit behind SharePoint share links that need the redirect cookies (handled in the script). The description CSV is Windows-1250 although declared UTF-8; the GeoPackage is EPSG:5514.
 - **Testing:** needs a static server with HTTP Range support (`python -m http.server` has none; the app then falls back to downloading whole packs). The source map servers must be mocked or reachable.
@@ -48,6 +53,8 @@ Base maps: OpenStreetMap (default), Esri satellite. WMS overlays:
 | geo   | Geological map 1:50k | ags.geology.sk/.../WebServices/GM50                           | off     |
 
 View, base map, overlays and opacities are remembered in `localStorage` (`hx.*` keys).
+
+Everything outside Slovakia is greyed out: one polygon (world with the country cut out) in its own pane `mask` (z-index 350: above all map pictures, below the position dot and popups, no pointer events). The outline is `window.SK_BORDER` from `lib/sk-border.js`, an encoded polyline accurate to ~20 m; if the file is missing the map just has no mask.
 
 ### Tap to identify
 
@@ -73,7 +80,8 @@ Slovak and English, switched in place (button on the map, or in the help panel) 
 - Interface text: the `T` table (`T.en`, `T.sk`, same keys; values are strings or functions) read through `t(key, ...args)`. Static elements carry `data-t` (text) or `data-t-title` (title + aria-label); `applyLang()` fills them, rebuilds the layer menu, the open popup and the open panels. **Every new user-facing string goes into both `T.en` and `T.sk`**; never write display text inline.
 - Numbers shown to the user go through `dec()` (decimal comma in Slovak). Coordinates keep the decimal point, they are meant to be copied.
 - Names that come with the data: species (`SPECIES`), land kinds (`KIND_EN`), geological unit and age (`GEO_UNIT_EN`, `GEO_WORD_EN`, word-for-word), EUNIS level 2 classes (`EUNIS_SK`, by class code).
-- Not translated, shown as published: forest type and HSLT names, geological descriptions and formation names (Slovak only, ~2,500 distinct strings), EUNIS level 3 names (English only). The help text says so.
+- Forest type and HSLT names, geological descriptions and formation names (~2,400 distinct strings, published only in Slovak): `data/names.en.json`, one flat table Slovak -> English, the app's own translation. It is listed in `packs.json` as `names-en`, so "Save data for offline" stores it with the packs; `loadNames()` fetches it only when English is shown, `named()` falls back to the Slovak name for anything missing or not yet loaded. Live forest type answers are looked up in the same table by their Slovak name.
+- Not translated: EUNIS level 3 names (English only). The help text says so.
 
 ### Data packs (`HXP1`)
 

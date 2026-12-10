@@ -3,7 +3,7 @@
 // Bump when the app shell (index.html, vendor files, this file) changes in a
 // way that old cached copies must not survive. Data and map tiles live in
 // separately named caches and are never touched by a version bump.
-const VERSION = '23';
+const VERSION = '24';
 
 // Cache Storage is shared by everything on this origin (all GitHub Pages
 // projects of the same user), so every name carries an app prefix and
@@ -23,6 +23,7 @@ const SHELL_FILES = [
     'lib/leaflet/leaflet.js',
     'lib/leaflet/images/layers.png',
     'lib/leaflet/images/layers-2x.png',
+    'lib/sk-border.js',
     'data/packs.json'
 ];
 

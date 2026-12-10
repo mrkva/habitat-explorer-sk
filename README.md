@@ -11,7 +11,8 @@ Interactive map of Slovak forests and geology. Tap anywhere to identify the habi
 - **Overlays** — tree species, EUNIS habitats, geological map 1:50 000, each with adjustable opacity
 - **Position** — shows where you are and follows you
 - **Installable** — add to the home screen on iOS or Android
-- **Slovak and English** — follows the device language, switch with the SK/EN button
+- **Slovak and English** — follows the device language, switch with the SK/EN button; forest type and geology names are translated for English
+- **Clear coverage** — everything outside Slovakia is greyed out
 
 ## Data sources
 

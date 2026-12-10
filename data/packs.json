@@ -1,6 +1,6 @@
 {
- "version": "2418a41c0fcb",
- "built": "2026-12-09",
+ "version": "02baf12a39fc",
+ "built": "2026-12-10",
  "packs": [
   {
    "id": "stands",
@@ -22,6 +22,12 @@
    "bytes": 6221652,
    "head": 133248,
    "hash": "4b8bbeb5dd003dab"
+  },
+  {
+   "id": "names-en",
+   "file": "names.en.json",
+   "bytes": 210529,
+   "hash": "ec59bb2bff42bebf"
   }
  ]
 }

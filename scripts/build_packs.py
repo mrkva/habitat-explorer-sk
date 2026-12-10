@@ -24,6 +24,7 @@ import json
 import os
 import sys
 
+import check_names
 from hxpack import DATA_DIR, ZOOM, PackWriter, grid, update_manifest
 
 Q = 10000  # coordinate units per degree (source tiles carry 4 decimals)
@@ -133,6 +134,7 @@ def main():
         print('No packs built.')
         return 1
     update_manifest(entries)
+    check_names.main()      # report names without an English version
     return 0
 
 

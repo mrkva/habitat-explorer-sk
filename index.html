@@ -219,6 +219,7 @@
     </div>
 
     <script src="lib/leaflet/leaflet.js"></script>
+    <script src="lib/sk-border.js"></script>
     <script>
     'use strict';
 
@@ -348,6 +349,7 @@
                 '<p>Tap anywhere on the map to see the habitat, forest type and geology at that point. Tap the coordinates in the result to copy them.</p>' +
                 '<p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>' +
                 '<p>The layer button (top right) switches the base map and the overlays: tree species, EUNIS habitats and the geological map.</p>' +
+                '<p>The grey area on the map lies outside Slovakia, where there is no forest or geology data.</p>' +
                 '<h4>Without a connection</h4>' +
                 '<p><strong>Save data for offline</strong> in the Offline menu stores the forest and geology data for all of Slovakia (about 50 MB). After that, tapping the map works anywhere in the country with no signal.</p>' +
                 '<p>Stand outlines are accurate to about 10 m. Forest type and geology boundaries are simplified and can be off by up to 200 m; with a connection the app checks the exact forest type with the forestry server.</p>' +
@@ -356,7 +358,7 @@
                 '<h4>Forest age</h4>' +
                 '<p>Age and tree species come from the forest management plans published by NLC. A plan describes the stand in the year it started (2016–2025); the app adds the years since. A stand that was logged or hit by wind or bark beetle after its plan started will still show the old age.</p>' +
                 '<h4>Language</h4>' +
-                '<p>Forest type names and geological descriptions exist only in Slovak and are shown as published.</p>' +
+                '<p>Forest type names and geological descriptions are published only in Slovak. The English wording is this app’s own translation; switch to Slovensky for the official names.</p>' +
                 '<h4>Data sources</h4>' +
                 '<p><strong>Habitat:</strong> EEA Ecosystem Type Map v3.1 (EUNIS level 2 &amp; 3)</p>' +
                 '<p><strong>Forest:</strong> NLC SR — stands with age and species (open data 2025, CC BY 4.0), forest types, tree species map</p>' +
@@ -441,6 +443,7 @@
                 '<p>Ťuknite kdekoľvek na mapu a zobrazí sa biotop, lesný typ a geológia daného miesta. Ťuknutím na súradnice vo výsledku ich skopírujete.</p>' +
                 '<p>Tlačidlo so šípkou ukáže vašu polohu a drží mapu vycentrovanú na vás, kým ju neposuniete. Ďalším ťuknutím sledovanie vypnete.</p>' +
                 '<p>Tlačidlo vrstiev (vpravo hore) prepína podkladovú mapu a vrstvy: dreviny, biotopy EUNIS a geologickú mapu.</p>' +
+                '<p>Sivá plocha na mape je územie mimo Slovenska, kde údaje o lese a geológii nie sú.</p>' +
                 '<h4>Bez pripojenia</h4>' +
                 '<p><strong>Uložiť údaje na použitie offline</strong> v ponuke Offline uloží údaje o lese a geológii pre celé Slovensko (asi 50 MB). Potom ťuknutie na mapu funguje kdekoľvek v krajine aj bez signálu.</p>' +
                 '<p>Hranice porastov sú presné asi na 10 m. Hranice lesných typov a geológie sú zjednodušené a môžu sa líšiť až o 200 m; s pripojením si aplikácia overí presný lesný typ na serveri NLC.</p>' +
@@ -838,6 +841,31 @@
 
     L.control.scale({ imperial: false }).addTo(map);
 
+    // Grey out everything outside Slovakia: the data ends at the border. One
+    // polygon covering the world with the country cut out, drawn above the map
+    // pictures and below the position dot. The outline comes from
+    // lib/sk-border.js; without it the map simply has no mask.
+    (function () {
+        const text = window.SK_BORDER;
+        if (!text) return;
+        const ring = [];
+        let i = 0, lat = 0, lng = 0;
+        const next = () => {
+            let result = 0, shift = 0, b;
+            do { b = text.charCodeAt(i++) - 63; result |= (b & 31) << shift; shift += 5; } while (b >= 32);
+            return result & 1 ? ~(result >> 1) : result >> 1;
+        };
+        while (i < text.length) { lat += next(); lng += next(); ring.push([lat / 1e5, lng / 1e5]); }
+        if (ring.length < 100) return;
+        map.createPane('mask').style.zIndex = 350;
+        map.getPane('mask').style.pointerEvents = 'none';
+        L.polygon([[[-89, -540], [89, -540], [89, 540], [-89, 540]], ring], {
+            pane: 'mask', renderer: L.svg({ pane: 'mask', padding: 1 }), interactive: false,
+            stroke: true, color: '#4b5563', weight: 1.5, opacity: 0.55,
+            fillColor: '#6b7280', fillOpacity: 0.5, smoothFactor: 1.5
+        }).addTo(map);
+    })();
+
     let viewTimer;
     map.on('moveend', () => {
         clearTimeout(viewTimer);
@@ -1125,6 +1153,34 @@
         return Promise.all([level2, level3.catch(() => null)]).then(r => ({ label: r[0], l3: r[1] }));
     }
 
+    // English names of forest types and geological units: one table, Slovak
+    // name -> English, kept next to the packs (data/names.en.json, listed in
+    // the manifest and saved for offline with them). Loaded only when English
+    // is shown; until it arrives, and for names it does not have, the Slovak
+    // name is shown.
+    let NAMES = null, namesP = null;
+    function loadNames() {
+        if (lang !== 'en' || NAMES) return;
+        if (!namesP) {
+            const p = namesP = (async () => {
+                const isNames = e => e.id === 'names-en';
+                const saved = await getSaved();
+                const savedEntry = saved && saved.manifest.packs.find(isNames);
+                let res = savedEntry && await saved.cache.match(packUrl(savedEntry));
+                if (!res) {
+                    const entry = (await getManifest()).packs.find(isNames);
+                    if (!entry) return;
+                    res = await fetchTimeout(packUrl(entry), {}, 20000);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                }
+                NAMES = await res.json();
+                if (repaint) repaint();
+            })();
+            p.catch(() => {}).then(() => { if (namesP === p && !NAMES) namesP = null; });
+        }
+    }
+    function named(name) { return lang === 'en' && NAMES && NAMES[name] || name; }
+
     // Tree species abbreviations used in stand descriptions (NLC, "Zoznam
     // lesných drevín a ich skratiek používaný pri opise porastov"): Slovak and
     // English name. TS is not in that list. Codes not listed here are shown
@@ -1324,8 +1380,8 @@
             let body = '';
             if (type && type.state === 'ok') {
                 const ty = type.items[0], zone = t('zones')[ty.lvs];
-                if (ty.lt) body += '<div class="type-name">' + esc(ty.lt) + '</div>';
-                if (ty.hslt) body += '<div class="hslt-name">' + esc(ty.hslt) + '</div>';
+                if (ty.lt) body += '<div class="type-name">' + esc(named(ty.lt)) + '</div>';
+                if (ty.hslt) body += '<div class="hslt-name">' + esc(named(ty.hslt)) + '</div>';
                 if (zone) body += '<div class="zone">' + esc(t('zone', ty.lvs, zone)) + '</div>';
             }
             if (stand && stand.state === 'ok') {
@@ -1356,8 +1412,8 @@
             geo.items.forEach(g => {
                 if (seen[g.popis]) return;
                 seen[g.popis] = true;
-                body += '<div class="geo-name">' + esc(g.popis) + '</div>';
-                const details = [g.utvar && geoUnit(g.utvar), g.vek && geoAge(g.vek), g.suv].filter(Boolean);
+                body += '<div class="geo-name">' + esc(named(g.popis)) + '</div>';
+                const details = [g.utvar && geoUnit(g.utvar), g.vek && geoAge(g.vek), g.suv && named(g.suv)].filter(Boolean);
                 if (details.length) body += '<div class="geo-age">' + esc(details.join(' · ')) + '</div>';
             });
             if (geo.approx) body += '<div class="note">' + esc(t('nearest', geo.approx)) + '</div>';
@@ -1395,6 +1451,7 @@
             .setLatLng(ll).setContent(render(st)).openOn(map);
         const paint = () => { if (tap === tapCount && popup.isOpen()) popup.setContent(render(st)); };
         repaint = paint;
+        loadNames();
 
         Object.keys(SLOTS).forEach(key => {
             const def = SLOTS[key], slot = st[key];
@@ -1449,6 +1506,7 @@
         const c = navigator.connection;
         if (c && c.saveData) return;
         Object.keys(SLOTS).forEach(k => openPack(SLOTS[k].pack).catch(() => {}));
+        loadNames();
     }, 1500);
 
     // ------------------------------------------------------------ offline
@@ -1571,6 +1629,7 @@
         store.set('saved', { version: manifest.version, at: Date.now() });
         savedP = null;
         Object.keys(packP).forEach(k => delete packP[k]);
+        loadNames();
     }
 
     $('save-data').addEventListener('click', async () => {
@@ -1628,6 +1687,7 @@
 
     // ------------------------------------------------------------ language switch
 
+    let firstPaint = true;      // at launch the names wait for the idle moment
     function applyLang() {
         document.documentElement.lang = lang;
         document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.getAttribute('data-t')); });
@@ -1653,6 +1713,8 @@
         if (opacityOpen) buildOpacitySliders();
         if (repaint) repaint();
         if (isShown(offlinePanel)) refreshOffline();
+        if (!firstPaint) loadNames();
+        firstPaint = false;
     }
 
     function setLang(next) {
