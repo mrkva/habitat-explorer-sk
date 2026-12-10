@@ -34,6 +34,7 @@
 
         .hx-bar a { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #444; text-decoration: none; }
         .hx-bar a svg { width: 18px; height: 18px; }
+        .hx-bar a.open { color: #1a5c1a; background: #e8f0e6; }
         .hx-bar a.watching { color: #2563eb; }
         .hx-bar a.following { color: white; background: #2563eb; }
         .hx-bar a.lang { font-size: 12px; }
@@ -170,6 +171,24 @@
             font-size: 13px; line-height: 1.6; color: #333;
             display: none; width: 290px; max-width: calc(100vw - 64px); max-height: 75vh; overflow-y: auto;
         }
+        #goto-panel {
+            position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(54px + env(safe-area-inset-left, 0px)); z-index: 1100;
+            background: white; border-radius: 10px; padding: 12px 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+            font-size: 13px; line-height: 1.4; color: #333; display: none; width: 290px; max-width: calc(100vw - 64px);
+        }
+        #goto-panel label { display: block; font-size: 14px; font-weight: 700; color: #1a5c1a; margin-bottom: 8px; }
+        #goto-panel .row { display: flex; gap: 6px; }
+        /* 16 px: anything smaller makes iOS zoom the page when the field is focused */
+        #goto-panel input {
+            flex: 1; min-width: 0; padding: 8px 9px; border: 1px solid #cbd5c8; border-radius: 6px;
+            font: inherit; font-size: 16px; color: #222; background: white; -webkit-appearance: none; appearance: none;
+        }
+        #goto-panel input:focus { outline: 2px solid #1a5c1a; outline-offset: -1px; }
+        #goto-panel button { padding: 8px 12px; border: none; border-radius: 6px; background: #1a5c1a; color: white; font: inherit; font-weight: 600; cursor: pointer; }
+        #goto-panel button:active { background: #145214; }
+        #goto-msg { color: #b91c1c; margin-top: 6px; }
+        #goto-msg:empty { display: none; }
+        #goto-panel .small { font-size: 12px; color: #777; margin-top: 6px; }
         #help-panel h3 { font-size: 15px; margin: 0 0 10px; color: #1a5c1a; }
         #help-panel h4 { font-size: 13px; margin: 12px 0 4px; color: #555; }
         #help-panel p { margin: 0 0 6px; color: #555; }
@@ -204,6 +223,15 @@
         </div>
         <div id="help-body"></div>
     </div>
+    <form id="goto-panel" autocomplete="off">
+        <label for="goto-input" data-t="gotoTitle">Go to coordinates</label>
+        <div class="row">
+            <input id="goto-input" type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="48.7363, 19.1462">
+            <button type="submit" data-t="gotoGo">Show</button>
+        </div>
+        <div id="goto-msg" role="alert"></div>
+        <div class="small" data-t="gotoHint"></div>
+    </form>
     <button id="offline-btn">Offline</button>
     <div id="offline-panel">
         <h3>Offline</h3>
@@ -286,6 +314,9 @@
             otherLang: 'Slovensky',
             zoomIn: 'Zoom in', zoomOut: 'Zoom out', layers: 'Layers',
             locate: 'Show my position',
+            gotoTitle: 'Go to coordinates', gotoGo: 'Show',
+            gotoBad: 'I cannot read this as coordinates.',
+            gotoHint: 'Degrees in any notation, UTM, MGRS, S‑JTSK, or a link from Google Maps, Mapy.com or OpenStreetMap.',
             helpBtn: 'Help',
             opacity: 'Layer opacity',
             opacityOf: name => name + ' opacity',
@@ -358,6 +389,7 @@
                 '<h4>How to use</h4>' +
                 '<p>Tap anywhere on the map to see the forest type, the age and species of the stand, the geology and the nature protection at that point. Tap the coordinates in the result to copy them.</p>' +
                 '<p>The arrow button shows your position and keeps the map centred on you until you drag it. Tap it again to stop.</p>' +
+                '<p>The target button takes you to coordinates you type or paste: decimal degrees (48.7363, 19.1462), degrees, minutes and seconds (48°44\'10.7"N 19°8\'46.3"E), UTM (34U 363448 5399655), MGRS, S-JTSK (-419000 -1230000), or a link copied from Google Maps, Mapy.com or OpenStreetMap. The map moves there and shows the result for that point. Without the letters N and E, the first number is the latitude.</p>' +
                 '<p>The layer button (top right) switches the base map and the overlays: tree species and the geological map.</p>' +
                 '<p>The grey area on the map lies outside Slovakia, where there is no forest or geology data.</p>' +
                 '<h4>Without a connection</h4>' +
@@ -386,6 +418,9 @@
             otherLang: 'English',
             zoomIn: 'Priblížiť', zoomOut: 'Oddialiť', layers: 'Vrstvy',
             locate: 'Zobraziť moju polohu',
+            gotoTitle: 'Prejsť na súradnice', gotoGo: 'Zobraziť',
+            gotoBad: 'Toto sa nedá prečítať ako súradnice.',
+            gotoHint: 'Stupne v ľubovoľnom zápise, UTM, MGRS, S‑JTSK alebo odkaz z Google Máp, Mapy.com či OpenStreetMap.',
             helpBtn: 'Pomocník',
             opacity: 'Priehľadnosť vrstiev',
             opacityOf: name => 'Priehľadnosť: ' + name,
@@ -459,6 +494,7 @@
                 '<h4>Ako to funguje</h4>' +
                 '<p>Ťuknite kdekoľvek na mapu a zobrazí sa lesný typ, vek a dreviny porastu, geológia a ochrana prírody daného miesta. Ťuknutím na súradnice vo výsledku ich skopírujete.</p>' +
                 '<p>Tlačidlo so šípkou ukáže vašu polohu a drží mapu vycentrovanú na vás, kým ju neposuniete. Ďalším ťuknutím sledovanie vypnete.</p>' +
+                '<p>Tlačidlo s terčom vás prenesie na súradnice, ktoré napíšete alebo vložíte: desatinné stupne (48.7363, 19.1462), stupne, minúty a sekundy (48°44\'10.7"N 19°8\'46.3"E), UTM (34U 363448 5399655), MGRS, S-JTSK (-419000 -1230000) alebo odkaz skopírovaný z Google Máp, Mapy.com či OpenStreetMap. Mapa sa tam presunie a zobrazí výsledok pre daný bod. Bez písmen N a E je prvé číslo zemepisná šírka.</p>' +
                 '<p>Tlačidlo vrstiev (vpravo hore) prepína podkladovú mapu a vrstvy: dreviny a geologickú mapu.</p>' +
                 '<p>Sivá plocha na mape je územie mimo Slovenska, kde údaje o lese a geológii nie sú.</p>' +
                 '<h4>Bez pripojenia</h4>' +
@@ -919,6 +955,8 @@
             bar.innerHTML =
                 '<a href="#" id="locate-btn" role="button" data-t-title="locate">' +
                 '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5v1l7 2.5 2.5 7h1z"/></svg></a>' +
+                '<a href="#" id="goto-btn" role="button" data-t-title="gotoTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                'stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/></svg></a>' +
                 '<a href="#" id="help-btn" role="button" data-t-title="helpBtn">?</a>' +
                 '<a href="#" id="lang-btn" class="lang" role="button"></a>';
             L.DomEvent.disableClickPropagation(bar);
@@ -927,14 +965,18 @@
     });
     map.addControl(new Buttons());
 
-    const helpPanel = $('help-panel'), offlinePanel = $('offline-panel');
-    function showPanel(panel, show) { panel.style.display = show ? 'block' : 'none'; }
+    const helpPanel = $('help-panel'), offlinePanel = $('offline-panel'), gotoPanel = $('goto-panel');
+    function showPanel(panel, show) {
+        panel.style.display = show ? 'block' : 'none';
+        if (panel === gotoPanel) $('goto-btn').classList.toggle('open', show);
+    }
     function isShown(panel) { return panel.style.display === 'block'; }
-    [helpPanel, offlinePanel, $('opacity-panel')].forEach(el => L.DomEvent.disableClickPropagation(el));
+    [helpPanel, offlinePanel, gotoPanel, $('opacity-panel')].forEach(el => L.DomEvent.disableClickPropagation(el));
 
     $('help-btn').addEventListener('click', e => {
         e.preventDefault();
         showPanel(offlinePanel, false);
+        showPanel(gotoPanel, false);
         showPanel(helpPanel, !isShown(helpPanel));
     });
     $('close-help').addEventListener('click', () => showPanel(helpPanel, false));
@@ -1489,11 +1531,15 @@
 
     }
 
-    map.on('click', e => {
-        showPanel(helpPanel, false);
-        showPanel(offlinePanel, false);
+    function closePanels() { [helpPanel, offlinePanel, gotoPanel].forEach(p => showPanel(p, false)); }
+    function dropHint() {
         const hint = $('hint');
         if (hint) { store.set('tapped', 1); hint.remove(); }
+    }
+
+    map.on('click', e => {
+        closePanels();
+        dropHint();
         identify(e.latlng);
     });
     // A double tap zooms; do not leave the first tap's popup behind.
@@ -1517,6 +1563,238 @@
         Object.keys(SLOTS).forEach(k => openPack(SLOTS[k].pack).catch(() => {}));
         loadNames();
     }, 1500);
+
+    // ------------------------------------------------------------ coordinates
+    //
+    // parseCoords(text) understands what people paste or type:
+    //   decimal degrees          48.7363, 19.1462   48,7363 19,1462   N48.7363 E19.1462
+    //   degrees and minutes      48°44.178'N 19°8.772'E
+    //   degrees, minutes, sec.   48°44'10.7"N 19°08'46.3"E   48 44 10.7 19 8 46.3
+    //   Slovak letters           48°44'10.7" s. š., 19°8'46.3" v. d.   (S = sever, V, J, Z)
+    //   links                    Google Maps, Mapy.com, OpenStreetMap, geo:48.7,19.1
+    //   UTM                      34U 363448 5399655
+    //   MGRS                     34U CU 63448 99655
+    //   S-JTSK (Krovak)          -419000 -1230000   or   Y 419000 X 1230000
+    // and returns { lat, lng } in WGS 84, or null. Without hemisphere letters
+    // the order is latitude, longitude unless only the other way round fits.
+
+    const RAD = Math.PI / 180;
+
+    // UTM northing/easting -> WGS 84 (Krüger series, good to millimetres)
+    function utmToLatLng(zone, easting, northing, south) {
+        const a = 6378137, f = 1 / 298.257223563, n = f / (2 - f), k0 = 0.9996;
+        const A = a / (1 + n) * (1 + n * n / 4 + Math.pow(n, 4) / 64);
+        const xi = (south ? northing - 1e7 : northing) / (k0 * A), eta = (easting - 5e5) / (k0 * A);
+        const beta = [n / 2 - 2 * n * n / 3 + 37 * n * n * n / 96, n * n / 48 + n * n * n / 15, 17 * n * n * n / 480];
+        let xi1 = xi, eta1 = eta;
+        beta.forEach((b, i) => {
+            const j = 2 * (i + 1);
+            xi1 -= b * Math.sin(j * xi) * Math.cosh(j * eta);
+            eta1 -= b * Math.cos(j * xi) * Math.sinh(j * eta);
+        });
+        const chi = Math.asin(Math.sin(xi1) / Math.cosh(eta1));
+        const delta = [2 * n - 2 * n * n / 3 - 2 * n * n * n, 7 * n * n / 3 - 8 * n * n * n / 5, 56 * n * n * n / 15];
+        let phi = chi;
+        delta.forEach((d, i) => { phi += d * Math.sin(2 * (i + 1) * chi); });
+        return { lat: phi / RAD, lng: zone * 6 - 183 + Math.atan2(Math.sinh(eta1), Math.cos(xi1)) / RAD };
+    }
+
+    // MGRS: zone, latitude band, 100 km square (column + row letter), digits
+    function mgrsToLatLng(zone, band, col, row, digits) {
+        const half = digits.length / 2, unit = Math.pow(10, 5 - half);
+        const colSet = ['STUVWXYZ', 'ABCDEFGH', 'JKLMNPQR'][zone % 3];
+        const rows = 'ABCDEFGHJKLMNPQRSTUV';
+        const c = colSet.indexOf(col), r = rows.indexOf(row);
+        if (c < 0 || r < 0) return null;
+        const easting = (c + 1) * 1e5 + (half ? +digits.slice(0, half) * unit : 0);
+        const base = ((r - (zone % 2 ? 0 : 5) + 20) % 20) * 1e5 + (half ? +digits.slice(half) * unit : 0);
+        // The row letters repeat every 2000 km: take the repeat that lies in the band
+        const bandSouth = 'CDEFGHJKLMNPQRSTUVWX'.indexOf(band) * 8 - 80, south = bandSouth < 0;
+        for (let k = 0; k < 5; k++) {
+            const p = utmToLatLng(zone, easting, base + k * 2e6, south);
+            if (p.lat >= bandSouth - 0.5 && p.lat < bandSouth + (band === 'X' ? 12.5 : 8.5)) return p;
+        }
+        return null;
+    }
+
+    // S-JTSK (Krovak, positive southing X and westing Y in metres) -> WGS 84.
+    // The datum shift is the 7-parameter one for Slovakia (EPSG "S-JTSK to
+    // WGS 84 (4)", position vector, about 1 m), the same the data packs were
+    // built with.
+    function jtskToLatLng(X, Y) {
+        const a = 6377397.155, e2 = 0.006674372230614, e = Math.sqrt(e2);
+        const phi0 = 49.5 * RAD, lam0 = (24 + 50 / 60) * RAD, k0 = 0.9999;
+        const alpha = (30 + 17 / 60 + 17.30311 / 3600) * RAD, S0 = 78.5 * RAD;
+        const B = Math.sqrt(1 + e2 * Math.pow(Math.cos(phi0), 4) / (1 - e2));
+        const A = a * Math.sqrt(1 - e2) / (1 - e2 * Math.pow(Math.sin(phi0), 2));
+        const gamma0 = Math.asin(Math.sin(phi0) / B);
+        const t0 = Math.tan(Math.PI / 4 + gamma0 / 2) *
+            Math.pow((1 + e * Math.sin(phi0)) / (1 - e * Math.sin(phi0)), e * B / 2) / Math.pow(Math.tan(Math.PI / 4 + phi0 / 2), B);
+        const n = Math.sin(S0), r0 = k0 * A / Math.tan(S0);
+
+        const r = Math.sqrt(X * X + Y * Y), D = Math.atan2(Y, X) / n;
+        const T = 2 * (Math.atan(Math.pow(r0 / r, 1 / n) * Math.tan(Math.PI / 4 + S0 / 2)) - Math.PI / 4);
+        const U = Math.asin(Math.cos(alpha) * Math.sin(T) - Math.sin(alpha) * Math.cos(T) * Math.cos(D));
+        const V = Math.asin(Math.cos(T) * Math.sin(D) / Math.cos(U));
+        const lam = lam0 - V / B;
+        let phi = U;
+        for (let i = 0; i < 6; i++) {
+            phi = 2 * (Math.atan(Math.pow(t0, -1 / B) * Math.pow(Math.tan(U / 2 + Math.PI / 4), 1 / B) *
+                Math.pow((1 + e * Math.sin(phi)) / (1 - e * Math.sin(phi)), e / 2)) - Math.PI / 4);
+        }
+
+        // Bessel ellipsoid -> geocentric -> Helmert -> WGS 84 ellipsoid
+        const N = a / Math.sqrt(1 - e2 * Math.sin(phi) * Math.sin(phi));
+        const x = N * Math.cos(phi) * Math.cos(lam), y = N * Math.cos(phi) * Math.sin(lam), z = N * (1 - e2) * Math.sin(phi);
+        const H = JTSK_SHIFT, sec = RAD / 3600, rx = H[3] * sec, ry = H[4] * sec, rz = H[5] * sec, s = 1 + H[6] * 1e-6;
+        const x2 = H[0] + s * (x - rz * y + ry * z), y2 = H[1] + s * (rz * x + y - rx * z), z2 = H[2] + s * (-ry * x + rx * y + z);
+        const aw = 6378137, e2w = 0.00669437999014;
+        const p = Math.sqrt(x2 * x2 + y2 * y2);
+        let lat = Math.atan2(z2, p * (1 - e2w));
+        for (let i = 0; i < 5; i++) {
+            const Nw = aw / Math.sqrt(1 - e2w * Math.sin(lat) * Math.sin(lat));
+            lat = Math.atan2(z2 + e2w * Nw * Math.sin(lat), p);
+        }
+        return { lat: lat / RAD, lng: Math.atan2(y2, x2) / RAD };
+    }
+    const JTSK_SHIFT = [485.021, 169.465, 483.839, 7.786342, 4.397554, 4.102655, 0];
+
+    function parseCoords(input) {
+        let s = String(input || '').trim();
+        if (!s || s.length > 400) return null;
+        const valid = p => p && isFinite(p.lat) && isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180
+            ? { lat: +p.lat.toFixed(7), lng: +p.lng.toFixed(7) } : null;
+        const F = '(-?\\d+(?:\\.\\d+)?)';
+
+        // Links to map sites and geo: addresses
+        if (/^geo:|:\/\/|^(www\.|maps\.|goo\.gl)/i.test(s)) {
+            let u = s;
+            try { u = decodeURIComponent(s); } catch (e) { /* keep as typed */ }
+            let m = new RegExp('!3d' + F + '!4d' + F).exec(u) ||                              // Google: the pin
+                new RegExp('[?&#](?:q|query|ll|sll|center|destination|daddr|loc|cp)=(?:loc:)?' + F + '[,~ ]\\s*' + F).exec(u) ||
+                new RegExp('[?&]mlat=' + F + '.*?[?&]mlon=' + F).exec(u) ||                 // OpenStreetMap marker
+                new RegExp('[#&?]map=\\d+(?:\\.\\d+)?/' + F + '/' + F).exec(u) ||           // OpenStreetMap view
+                new RegExp('^geo:' + F + ',' + F, 'i').exec(u) ||
+                new RegExp('@' + F + ',' + F).exec(u);                                      // Google: the view
+            if (m) return valid({ lat: +m[1], lng: +m[2] });
+            const mx = new RegExp('[?&]x=' + F).exec(u), my = new RegExp('[?&]y=' + F).exec(u);    // Mapy.com
+            return mx && my ? valid({ lat: +my[1], lng: +mx[1] }) : null;
+        }
+
+        s = s.toUpperCase().replace(/[   ]/g, ' ');
+
+        // MGRS, then UTM
+        let m = /^(\d{1,2})\s*([C-HJ-NP-X])\s*([A-HJ-NP-Z])([A-HJ-NP-V])\s*(\d{1,5})?\s*(\d{1,5})?$/.exec(s);
+        if (m && +m[1] >= 1 && +m[1] <= 60) {
+            const d1 = m[5] || '', d2 = m[6] || '';
+            const digits = d2 ? (d1.length === d2.length ? d1 + d2 : null) : (d1.length % 2 === 0 ? d1 : null);
+            return digits === null ? null : valid(mgrsToLatLng(+m[1], m[2], m[3], m[4], digits));
+        }
+        m = /^(?:UTM\s*)?(\d{1,2})\s*([C-HJ-NP-X])\s+(\d{6}(?:[.,]\d+)?)\s*(?:M\s*)?E?[\s,;]+(\d{1,8}(?:[.,]\d+)?)\s*(?:M\s*)?N?$/.exec(s);
+        if (m && +m[1] >= 1 && +m[1] <= 60) {
+            return valid(utmToLatLng(+m[1], +m[3].replace(',', '.'), +m[4].replace(',', '.'), m[2] < 'N'));
+        }
+
+        // Decimal commas become points; commas and semicolons that separate become spaces
+        if (!/\d\.\d/.test(s)) {
+            const t = s.replace(/(\d),(?=\d)/g, '$1.');
+            if ((t.match(/\d+(?:\.\d+)?/g) || []).length >= 2) s = t;
+        }
+        s = s.replace(/[,;]/g, ' ');
+
+        // S-JTSK: two numbers of the right size, in either order, with or without the minus signs
+        m = new RegExp('^(?:S-?JTSK\\s*)?(?:[XY]\\s*[=:]?\\s*)?' + F + '\\s*M?\\s+(?:[XY]\\s*[=:]?\\s*)?' + F + '\\s*M?$').exec(s);
+        if (m) {
+            const lo = Math.min(Math.abs(+m[1]), Math.abs(+m[2])), hi = Math.max(Math.abs(+m[1]), Math.abs(+m[2]));
+            if (lo >= 130000 && lo <= 620000 && hi >= 1100000 && hi <= 1360000) return valid(jtskToLatLng(hi, lo));
+        }
+
+        // Degrees. Slovak: s. š. = north, j. š. = south, v. d. = east, z. d. = west
+        s = s.replace(/S\.?\s*Š\.?/g, ' N ').replace(/J\.?\s*Š\.?/g, ' J ').replace(/V\.?\s*D\.?/g, ' E ').replace(/Z\.?\s*D\.?/g, ' W ')
+            .replace(/\b(LATITUDE|LONGITUDE|LAT|LONG|LNG|LON)\b\.?\s*[:=]?/g, ' ')
+            .replace(/[°º˚'’′‘"”″“:]|''/g, ' ');
+        if (/[^0-9.\-+\sNSEWVJZ]/.test(s)) return null;
+        const tokens = s.match(/-?\d+(?:\.\d+)?|[NSEWVJZ]/g) || [];
+        const letters = tokens.filter(x => /[A-Z]/.test(x));
+        if (letters.length > 2) return null;
+        // "S" is south next to E or W, otherwise sever (north)
+        const slovak = letters.some(l => /[VJZ]/.test(l)) || !letters.some(l => /[EW]/.test(l));
+        const hemi = l => l === 'N' ? 'N' : l === 'S' ? (slovak ? 'N' : 'S') : l === 'J' ? 'S' : l === 'E' || l === 'V' ? 'E' : 'W';
+
+        const parts = [];           // { nums: [...], h: 'N' | 'S' | 'E' | 'W' | null }
+        const count = tokens.length - letters.length;
+        if (letters.length === 2) {
+            const prefix = /[A-Z]/.test(tokens[0]);
+            let cur = null;
+            for (const tk of tokens) {
+                if (/[A-Z]/.test(tk)) {
+                    if (prefix) { cur = { nums: [], h: hemi(tk) }; parts.push(cur); }
+                    else { if (!cur) return null; cur.h = hemi(tk); cur = null; }
+                } else {
+                    if (!cur) { if (prefix) return null; cur = { nums: [], h: null }; parts.push(cur); }
+                    cur.nums.push(tk);
+                }
+            }
+        } else {
+            if (count !== 2 && count !== 4 && count !== 6) return null;
+            const nums = tokens.filter(x => !/[A-Z]/.test(x)), half = count / 2;
+            parts.push({ nums: nums.slice(0, half), h: null }, { nums: nums.slice(half), h: null });
+            if (letters.length === 1) {
+                // the letter belongs to the half it stands in or next to
+                const at = tokens.findIndex(x => /[A-Z]/.test(x));
+                parts[at <= half && at !== 0 ? 0 : at === 0 ? 0 : 1].h = hemi(letters[0]);
+            }
+        }
+        if (parts.length !== 2) return null;
+        const value = p => {
+            const n = p.nums;
+            if (n.length < 1 || n.length > 3) return NaN;
+            const d = +n[0], mi = n.length > 1 ? +n[1] : 0, se = n.length > 2 ? +n[2] : 0;
+            if (mi < 0 || mi >= 60 || se < 0 || se >= 60) return NaN;
+            if (n.length > 1 && n[0].indexOf('.') >= 0) return NaN;
+            if (n.length > 2 && n[1].indexOf('.') >= 0) return NaN;
+            const v = Math.abs(d) + mi / 60 + se / 3600;
+            return (n[0].charAt(0) === '-') !== (p.h === 'S' || p.h === 'W') ? -v : v;
+        };
+        let a = value(parts[0]), b = value(parts[1]);
+        if (isNaN(a) || isNaN(b)) return null;
+        const ha = parts[0].h, hb = parts[1].h;
+        const isLat = h => h === 'N' || h === 'S', isLng = h => h === 'E' || h === 'W';
+        if ((isLat(ha) && isLat(hb)) || (isLng(ha) && isLng(hb))) return null;
+        let swap = isLng(ha) || isLat(hb);
+        // No letters: longitude first only when that is the only reading that
+        // fits, or the one that lands in Slovakia (GIS order)
+        if (!ha && !hb) {
+            const sk = (la, ln) => la >= 47.5 && la <= 49.8 && ln >= 16.5 && ln <= 22.8;
+            swap = (Math.abs(a) > 90 && Math.abs(b) <= 90) || (!sk(a, b) && sk(b, a));
+        }
+        return valid(swap ? { lat: b, lng: a } : { lat: a, lng: b });
+    }
+
+    // The panel that asks for coordinates
+    const gotoInput = $('goto-input'), gotoMsg = $('goto-msg');
+    $('goto-btn').addEventListener('click', e => {
+        e.preventDefault();
+        const show = !isShown(gotoPanel);
+        closePanels();
+        showPanel(gotoPanel, show);
+        if (show) { gotoMsg.textContent = ''; gotoInput.focus(); gotoInput.select(); }
+    });
+    gotoInput.addEventListener('input', () => { gotoMsg.textContent = ''; });
+    gotoInput.addEventListener('keydown', e => { if (e.key === 'Escape') showPanel(gotoPanel, false); });
+    gotoPanel.addEventListener('submit', e => {
+        e.preventDefault();
+        const p = parseCoords(gotoInput.value);
+        if (!p) { gotoMsg.textContent = t('gotoBad'); return; }
+        showPanel(gotoPanel, false);
+        gotoInput.blur();
+        // Looking somewhere else: stop re-centring on the position
+        if (following) { following = false; paintLocate(); }
+        dropHint();
+        const ll = L.latLng(p.lat, p.lng);
+        map.setView(ll, Math.max(map.getZoom(), 15), { animate: false });
+        identify(ll);
+    });
 
     // ------------------------------------------------------------ offline
 
@@ -1584,6 +1862,7 @@
     offlineBtn.addEventListener('click', () => {
         const show = !isShown(offlinePanel);
         showPanel(helpPanel, false);
+        showPanel(gotoPanel, false);
         showPanel(offlinePanel, show);
         if (show) refreshOffline();
     });

@@ -77,6 +77,12 @@ Every tap asks all sources, whatever layers are shown. The popup renders progres
 - **Nature protection** (`protectionHtml`): the `chu` pack holds named areas (`c` category code, `n` name) and, separately, degree polygons (`d` = 2–5, merged per degree). Degree shown = highest degree polygon at the point. No degree polygon: 1st degree (Act 543/2002 §12: the whole country outside protected areas), also inside Natura 2000 bird areas, which have no degrees of their own; but inside a national area (NP, CHKO, reserve...) with no degree polygon the popup says the source gives none, since ŠOP's degree layer lags behind newly declared areas (e.g. some parts of PR Pralesy Slovenska). A point in no polygon gets the section only when it is inside `SK_BORDER` (`inSlovakia()`); the pack grid reaches across the border. Polygons are cut to the tiles and the pack's `snap` is 0: outside is outside. Simplified to 3 m.
 - All strings from data or services go through `esc()` before entering HTML.
 
+### Go to coordinates
+
+The target button opens `#goto-panel`; `parseCoords(text)` returns `{lat, lng}` (WGS 84) or `null`, then the map moves there and `identify()` runs as for a tap. Understood: decimal degrees (decimal point or comma, any separator), degrees-minutes(-seconds), hemisphere letters before or after including Slovak ones (`s. š.`, `v. d.`, `S` = sever unless paired with E/W, `J`, `V`, `Z`), UTM, MGRS, S-JTSK (either order, with or without minus signs), `geo:` addresses and links from Google Maps, Mapy.com/Mapy.cz, OpenStreetMap, Apple Maps. Without letters the order is lat, lng unless only lng, lat fits (or only that lands in Slovakia). Short links (`maps.app.goo.gl/...`) carry no coordinates and cannot be read. No place-name search: that would need a geocoding service.
+
+The projections are written out in the page (no library): UTM by Krüger series, Krovak inverse plus the 7-parameter shift EPSG "S-JTSK to WGS 84 (4)", which is what pyproj picks for Slovakia and what the packs were built with (checked against pyproj: S-JTSK within 0.1 m, UTM within 0.02 m). The field's font is 16 px on purpose: smaller makes iOS zoom the page on focus.
+
 ### Languages
 
 Slovak and English, switched in place (button on the map, or in the help panel) and remembered in `localStorage hx.lang`. First launch: the first Slovak, Czech (→ Slovak) or English entry in `navigator.languages`, else English.

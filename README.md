@@ -10,6 +10,7 @@ Interactive map of Slovak forests, geology and nature protection. Tap anywhere t
 - **Works offline** — the forest, geology and nature protection data for the whole country is a 54 MB download; map tiles you have looked at are kept automatically
 - **Overlays** — tree species, geological map 1:50 000, each with adjustable opacity
 - **Position** — shows where you are and follows you
+- **Go to coordinates** — type or paste decimal degrees, degrees-minutes-seconds, UTM, MGRS, S-JTSK or a link from Google Maps, Mapy.com or OpenStreetMap; the map moves there and shows the result
 - **Installable** — add to the home screen on iOS or Android
 - **Slovak and English** — follows the device language, switch with the SK/EN button; forest type and geology names are translated for English
 - **Clear coverage** — everything outside Slovakia is greyed out
